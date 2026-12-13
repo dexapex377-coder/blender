@@ -1,0 +1,195 @@
+name: simfeo Android APK
+
+on:
+  push:
+    branches: [touch-longpress]
+  workflow_dispatch:
+    inputs:
+      native_run_id:
+        description: 'Native run ID to take the .so from (empty = latest successful)'
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  build-apk:
+    name: Build APK (package only, reuses a successful .so)
+    runs-on: ubuntu-latest
+
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPRESS: 1
+      CCACHE_COMPRESSLEVEL: 6
+      CCACHE_COMPILERCHECK: content
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout this repository (android, no LFS)
+        uses: actions/checkout@v4
+        with:
+          path: blender
+          ref: android
+          lfs: false
+
+      - name: Resolve required Git LFS files from the GitHub store
+        run: |
+          set -euo pipefail
+          cd blender
+          git lfs install --local
+          INCLUDE="release/datafiles/**,scripts/**,assets/**,locale/**,build_files/android/apk/app/src/main/res/**"
+          git lfs pull --include="$INCLUDE"
+          echo "LFS files resolved."
+
+      - name: Verify resolved LFS files
+        run: |
+          set -euo pipefail
+          cd blender
+          SIZE_SB=$(stat -c%s release/datafiles/startup.blend)
+          echo "startup.blend size: $SIZE_SB (real content, not a stub)"
+          [ "$SIZE_SB" -gt 1024 ] || { echo "ERROR: startup.blend is an LFS stub"; exit 1; }
+          ASSET=$(git ls-files 'assets/**/*.blend' | head -1)
+          SIZE_AS=$(stat -c%s "$ASSET")
+          echo "First asset $ASSET size: $SIZE_AS"
+          [ "$SIZE_AS" -gt 1024 ] || { echo "ERROR: $ASSET is still an LFS stub"; exit 1; }
+          echo "Assets OK."
+          BAD=0
+          while IFS= read -r f; do
+            if head -c 40 "$f" 2>/dev/null | grep -q "git-lfs.github.com/spec/v1"; then
+              echo "ERROR: unresolved LFS pointer: $f"
+              BAD=1
+            fi
+          done < <(find build_files/android/apk/app/src/main/res -type f)
+          [ "$BAD" -eq 0 ] || { echo "ERROR: res/ still has LFS pointers"; exit 1; }
+          echo "res/ LFS pointers: none"
+
+      - name: Install host build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config python3-dev patchelf
+          patchelf --version
+          command -v zip unzip ninja cmake
+
+      - name: Cache staged Android SDK
+        id: cache-sdk
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/android-sdk
+          key: android-sdk-30.0.14904198
+
+      - name: Stage Android SDK
+        id: sdk
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/licenses"
+          cp "$ANDROID_HOME/licenses/"* "$SDK/licenses/" 2>/dev/null || true
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            "$SDKM" --sdk_root="$SDK" \
+              "build-tools;35.0.1" \
+              "platforms;android-35" \
+              "platform-tools"
+          else
+            echo "ERROR: sdkmanager not found at $SDKM" >&1
+            exit 1
+          fi
+
+      - uses: actions/cache/save@v4
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        with:
+          path: ~/android-sdk
+          key: android-sdk-30.0.14904198
+
+      - name: Restore NDK cache
+        uses: actions/cache/restore@v4
+        id: cache-ndk-restore
+        with:
+          path: /opt/hostedtoolcache/ndk
+          key: ndk-r30-beta1-${{ runner.os }}
+          restore-keys: |
+            ndk-r30-beta1-${{ runner.os }}
+
+      - name: Setup NDK r30-beta1
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r30-beta1
+
+      - name: Verify NDK 30
+        run: |
+          set -euo pipefail
+          NDK="${{ steps.setup-ndk.outputs.ndk-path }}"
+          FULL="${{ steps.setup-ndk.outputs.ndk-full-version }}"
+          echo "NDK path: $NDK"
+          echo "NDK full version: $FULL"
+          CLANG="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
+          [ -x "$CLANG" ] || { echo "ERROR: NDK 30 clang missing"; exit 1; }
+          "$CLANG" --version | head -2
+          mkdir -p "$HOME/android-sdk/ndk"
+          rm -rf "$HOME/android-sdk/ndk"/*
+          ln -sfn "$NDK" "$HOME/android-sdk/ndk/$FULL"
+          ls -la "$HOME/android-sdk/ndk/"
+
+      - name: Setup JDK 17
+        id: setup-java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 9.4.1
+        id: setup-gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+
+      - name: Package APK (package.sh)
+        run: |
+          set -euo pipefail
+          cd blender
+          export JAVA_HOME="${{ steps.setup-java.outputs.path }}"
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_NDK_VERSION="${{ steps.setup-ndk.outputs.ndk-full-version }}"
+          export ANDROID_API=31
+          bash build_files/android/apk/package.sh 2>&1 | tee "$GITHUB_WORKSPACE/package.log"
+
+      - name: Build APK (Gradle, uses prebuilt .so)
+        run: |
+          set -euo pipefail
+          cd blender/build_files/android/apk
+          export JAVA_HOME="${{ steps.setup-java.outputs.path }}"
+          export ANDROID_HOME="$HOME/android-sdk"
+          unset ANDROID_SDK_ROOT
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          "${{ steps.setup-gradle.outputs.gradle-path }}/bin/gradle" assembleRelease \
+            --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -PblenderConfig=full \
+            -PblenderVersionName="5.3-android" \
+            -PblenderVersionCode=1 \
+            --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle.log"
+          APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
+          test -n "$APK"
+          echo "APK: $APK ($(stat -c%s "$APK") bytes)"
+          ls -lh app/build/outputs/apk/release/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: simfeo-android-apk
+          path: blender/build_files/android/apk/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-apk-logs
+          path: |
+            package.log
+            gradle.log
+          if-no-files-found: ignore
