@@ -51,6 +51,11 @@ class VKDescriptorPools {
   VkDescriptorPool vk_descriptor_pool_ = VK_NULL_HANDLE;
   Mutex mutex_;
 
+  /** Failed allocations left before giving up on a genuinely exhausted device heap. */
+  static constexpr int MAX_POOL_ALLOCATION_RETRIES = 4;
+  /** Remaining pool-recovery retries for the current allocation recursion. */
+  int allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
+
  public:
   ~VKDescriptorPools();
 
@@ -73,5 +78,6 @@ class VKDescriptorPools {
   void add_new_pool(const VKDevice &device);
   void discard_active_pool(VKContext &vk_context);
   void ensure_pool(const VKDevice &device);
+  VkDescriptorSet allocate_with_retries(const VkDescriptorSetLayout descriptor_set_layout);
 };
 }  // namespace blender::gpu
