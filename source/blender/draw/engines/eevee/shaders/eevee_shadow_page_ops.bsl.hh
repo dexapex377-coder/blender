@@ -173,7 +173,7 @@ struct PageAllocator {
     uint src = pages_infos_buf.page_cached_start;
     uint end = pages_infos_buf.page_cached_end;
 
-    src = find_first_valid(src, end);
+    find_first_valid(src, end);
 
 #if 0 /* Debug */
     if (!check_heap_integrity(0, pages_infos_buf.page_free_count, uint(-1))) {
@@ -185,7 +185,7 @@ struct PageAllocator {
      * allocation. Avoid defragmenting to then free them. */
     for (; additional_pages > 0 && src < end; additional_pages--) {
       free_cached_page(src & page_mask);
-      src = find_first_valid(src, end);
+      find_first_valid(src, end);
     }
 
     /* Defragment page in "old" range.
