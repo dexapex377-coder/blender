@@ -3174,6 +3174,25 @@ static bool wm_tool_draws_with_brush(const bToolRef *tool)
                                                                         "builtin.annotate_eraser"));
 }
 
+/* Check if a tool should slide (drag) with a single finger touch in touch drawing mode (arrows icon).
+ * Phase 1: basic set of tools that slide without requiring mesh hit-testing.
+ * Includes selection tools, measure, and primitive creation tools. */
+static bool wm_tool_slides_with_touch(const bToolRef *tool)
+{
+  if (wm_tool_draws_with_brush(tool)) {
+    return true;
+  }
+  if (!tool || !tool->idname[0]) {
+    return false;
+  }
+  return STR_ELEM(tool->idname,
+                  "builtin.select_box", "builtin.select_lasso",
+                  "builtin.select_circle", "builtin.measure",
+                  "builtin.bisect", "builtin.loop_cut",
+                  "builtin.offset_edge_loop_cut") ||
+         STRPREFIX(tool->idname, "builtin.primitive_");
+}
+
 static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
     /* From 'wm_handlers_do_intern'. */
     bContext *C,
@@ -6287,7 +6306,7 @@ static bke::WindowRuntime::TouchDragMode wm_touch_drag_start_mode(wmWindow *win,
   if (area->spacetype == SPACE_VIEW3D) {
     /* A one finger drag paints instead of orbiting when touch drawing is on. */
     if ((U.tablet_flag & USER_TABLET_TOUCH_DRAWING) && area->runtime.is_tool_set &&
-        wm_tool_draws_with_brush(area->runtime.tool))
+        wm_tool_slides_with_touch(area->runtime.tool))
     {
       return TouchDragMode::Mouse;
     }
