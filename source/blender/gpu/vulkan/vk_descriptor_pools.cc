@@ -12,8 +12,13 @@
 #include "vk_context.hh"
 #include "vk_descriptor_pools.hh"
 #include "vk_device.hh"
+#include "vk_state_manager.hh"
+
+#include "CLG_log.h"
 
 namespace blender::gpu {
+
+static CLG_LogRef LOG = {"gpu.vulkan"};
 
 VKDescriptorPools::~VKDescriptorPools()
 {
@@ -30,7 +35,6 @@ VKDescriptorPools::~VKDescriptorPools()
 
 void VKDescriptorPools::init(const VKDevice &device)
 {
-  allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
   ensure_pool(device);
 }
 
@@ -70,6 +74,9 @@ void VKDescriptorPools::discard_active_pool(VKContext &context)
 {
   context.discard_pool.discard_descriptor_pool_for_reuse(vk_descriptor_pool_, this);
   vk_descriptor_pool_ = VK_NULL_HANDLE;
+  /* Sets from the discarded pool become invalid once it is reset: never reuse the cached one. */
+  context.state_manager_get().is_dirty = true;
+  context.descriptor_set_get().invalidate();
 }
 
 void VKDescriptorPools::recycle(VkDescriptorPool vk_descriptor_pool)
@@ -82,43 +89,14 @@ void VKDescriptorPools::recycle(VkDescriptorPool vk_descriptor_pool)
 
 VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descriptor_set_layout)
 {
-  BLI_assert(descriptor_set_layout != VK_NULL_HANDLE);
-  BLI_assert(vk_descriptor_pool_ != VK_NULL_HANDLE);
-  const VKDevice &device = VKBackend::get().device;
-
-  VkDescriptorSetAllocateInfo allocate_info = {};
-  allocate_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-  allocate_info.descriptorPool = vk_descriptor_pool_;
-  allocate_info.descriptorSetCount = 1;
-  allocate_info.pSetLayouts = &descriptor_set_layout;
-  VkDescriptorSet vk_descriptor_set = VK_NULL_HANDLE;
-  VkResult result = device.functions.vkAllocateDescriptorSets(
-      device.vk_handle(), &allocate_info, &vk_descriptor_set);
-
-  if (ELEM(result, VK_ERROR_OUT_OF_POOL_MEMORY, VK_ERROR_FRAGMENTED_POOL)) {
-    {
-      VKContext &context = *VKContext::get();
-      discard_active_pool(context);
-      ensure_pool(device);
-    }
-    return allocate(descriptor_set_layout);
-  }
+  /* Fresh retry budget for every descriptor set. */
+  allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
+  return allocate_with_retries(descriptor_set_layout);
 }
 
 VkDescriptorSet VKDescriptorPools::allocate_with_retries(
     const VkDescriptorSetLayout descriptor_set_layout)
 {
-  /* Each top-level allocation owns a fresh recovery budget; the recursive retry path only drains
-   * it for the duration of a single descriptor set allocation, then hands back to a fresh
-   * top-level budget on the next call. This keeps the loop bounded per allocation while allowing
-   * the whole recovery cycle to run many times over a long session. */
-  allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
-  return allocate_with_retries_impl(descriptor_set_layout);
-}
-
-VkDescriptorSet VKDescriptorPools::allocate_with_retries_impl(
-    const VkDescriptorSetLayout descriptor_set_layout)
-{
   BLI_assert(descriptor_set_layout != VK_NULL_HANDLE);
   BLI_assert(vk_descriptor_pool_ != VK_NULL_HANDLE);
   const VKDevice &device = VKBackend::get().device;
@@ -132,18 +110,25 @@ VkDescriptorSet VKDescriptorPools::allocate_with_retries_impl(
   VkResult result = device.functions.vkAllocateDescriptorSets(
       device.vk_handle(), &allocate_info, &vk_descriptor_set);
 
-  if (ELEM(result, VK_ERROR_OUT_OF_POOL_MEMORY, VK_ERROR_FRAGMENTED_POOL,
+  /* Some mobile drivers report a full pool as VK_ERROR_OUT_OF_DEVICE_MEMORY. */
+  if (ELEM(result,
+           VK_ERROR_OUT_OF_POOL_MEMORY,
+           VK_ERROR_FRAGMENTED_POOL,
            VK_ERROR_OUT_OF_DEVICE_MEMORY) &&
-      allocation_retries_ > 0) {
+      allocation_retries_ > 0)
+  {
     allocation_retries_--;
     {
       VKContext &context = *VKContext::get();
       discard_active_pool(context);
       ensure_pool(device);
     }
-    return allocate_with_retries_impl(descriptor_set_layout);
+    return allocate_with_retries(descriptor_set_layout);
   }
 
+  if (result != VK_SUCCESS) {
+    CLOG_ERROR(&LOG, "Descriptor set allocation failed, VkResult %d", int(result));
+  }
   return vk_descriptor_set;
 }
 

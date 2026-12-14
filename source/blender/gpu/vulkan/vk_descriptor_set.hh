@@ -143,6 +143,18 @@ class VKDescriptorSetPoolUpdator : public VKDescriptorSetUpdator {
 
   void upload_descriptor_sets() override;
 
+  /** Drop pending writes and the cached set, both invalid once their pool is discarded. */
+  void invalidate()
+  {
+    vk_descriptor_set = VK_NULL_HANDLE;
+    vk_buffer_views_.clear();
+    vk_descriptor_buffer_infos_.clear();
+    vk_descriptor_image_infos_.clear();
+    vk_write_descriptor_sets_.clear();
+    vk_write_descriptor_sets_acceleration_structures_.clear();
+    vk_acceleration_structures_.clear();
+  }
+
  protected:
   void bind_texel_buffer(VKVertexBuffer &vertex_buffer,
                          VKDescriptorSet::Location location) override;
@@ -193,6 +205,13 @@ class VKDescriptorSetTracker {
    * Upload all descriptor sets to the device.
    */
   void upload_descriptor_sets();
+
+  /** Forget the cached state so the next update allocates a new set. */
+  void invalidate()
+  {
+    vk_descriptor_set_layout_ = VK_NULL_HANDLE;
+    descriptor_sets.invalidate();
+  }
 
  private:
   /**

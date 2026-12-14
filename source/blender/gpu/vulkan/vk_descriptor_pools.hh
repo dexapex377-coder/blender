@@ -79,6 +79,5 @@ class VKDescriptorPools {
   void discard_active_pool(VKContext &vk_context);
   void ensure_pool(const VKDevice &device);
   VkDescriptorSet allocate_with_retries(const VkDescriptorSetLayout descriptor_set_layout);
-  VkDescriptorSet allocate_with_retries_impl(const VkDescriptorSetLayout descriptor_set_layout);
 };
 }  // namespace blender::gpu
