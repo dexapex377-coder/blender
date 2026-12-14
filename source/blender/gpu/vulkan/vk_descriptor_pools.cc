@@ -103,6 +103,7 @@ VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descript
     }
     return allocate(descriptor_set_layout);
   }
+}
 
 VkDescriptorSet VKDescriptorPools::allocate_with_retries(
     const VkDescriptorSetLayout descriptor_set_layout)
