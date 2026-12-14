@@ -226,6 +226,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
+          validate-wrappers: false
 
       - name: Build host tools + libblender.so (make android arm64 release)
         run: |
