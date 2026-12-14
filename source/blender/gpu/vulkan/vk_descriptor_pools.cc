@@ -104,9 +104,6 @@ VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descript
     return allocate(descriptor_set_layout);
   }
 
-  return vk_descriptor_set;
-}
-
 VkDescriptorSet VKDescriptorPools::allocate_with_retries(
     const VkDescriptorSetLayout descriptor_set_layout)
 {
@@ -115,10 +112,10 @@ VkDescriptorSet VKDescriptorPools::allocate_with_retries(
    * top-level budget on the next call. This keeps the loop bounded per allocation while allowing
    * the whole recovery cycle to run many times over a long session. */
   allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
-  return allocate_with_retries(descriptor_set_layout);
+  return allocate_with_retries_impl(descriptor_set_layout);
 }
 
-VkDescriptorSet VKDescriptorPools::allocate_with_retries(
+VkDescriptorSet VKDescriptorPools::allocate_with_retries_impl(
     const VkDescriptorSetLayout descriptor_set_layout)
 {
   BLI_assert(descriptor_set_layout != VK_NULL_HANDLE);
@@ -143,7 +140,7 @@ VkDescriptorSet VKDescriptorPools::allocate_with_retries(
       discard_active_pool(context);
       ensure_pool(device);
     }
-    return allocate_with_retries(descriptor_set_layout);
+    return allocate_with_retries_impl(descriptor_set_layout);
   }
 
   return vk_descriptor_set;
