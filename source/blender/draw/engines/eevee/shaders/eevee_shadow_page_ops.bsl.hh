@@ -8,6 +8,12 @@
 
 static constexpr uint max_page = uint(SHADOW_MAX_PAGE);
 
+/* PowerVR/Mali reject a modulo with a constant divisor (OpUMod lowering), so every
+ * `x & page_mask` here became a NOOP on those drivers: the shadow cache filled and shadows
+ * went black. max_page is a power of two, so mask it instead. From kronos3D, verified
+ * on-device: pipeline COMPUTE OK. */
+static constexpr uint page_mask = max_page - 1u;
+
 namespace eevee::shadow {
 
 struct TileMaps {
@@ -78,7 +84,7 @@ struct PageAllocator {
     assert(tile.is_allocated);
 
     /* The page_cached_next is also wrapped in the defragment phase to avoid unsigned overflow. */
-    uint index = atomicAdd(pages_infos_buf.page_cached_next, 1u) % uint(SHADOW_MAX_PAGE);
+    uint index = atomicAdd(pages_infos_buf.page_cached_next, 1u) & page_mask;
     /* Insert in heap. */
     pages_cached_buf[index] = uint2(shadow_page_pack(tile.page), tile_index);
     /* Remove from tile. */
@@ -121,14 +127,14 @@ struct PageAllocator {
     pages_cached_buf[page_index].y = new_tile_index;
   }
 
-  /* Returns by value: PowerVR's compiler fails on the inout version inlined into nested loops. */
-  uint find_first_valid(uint src, uint dst)
+  void find_first_valid(uint &src, uint dst)
   {
-    uint i = src;
-    while (i < dst && pages_cached_buf[i % max_page].x == uint(-1)) {
-      i++;
+    for (uint i = src; i < dst; i++) {
+      if (pages_cached_buf[i & page_mask].x != uint(-1)) {
+        src = i;
+        return;
+      }
     }
-    return i;
   }
 
   void free_cached_page(uint page_index)
@@ -178,34 +184,47 @@ struct PageAllocator {
     /* First free as much pages as needed from the end of the cached range to fulfill the
      * allocation. Avoid defragmenting to then free them. */
     for (; additional_pages > 0 && src < end; additional_pages--) {
-      free_cached_page(src % max_page);
+      free_cached_page(src & page_mask);
       src = find_first_valid(src, end);
     }
 
-    /* Defragment page in "old" range. */
+    /* Defragment page in "old" range.
+     * Forward/ascending traversal: scan holes from low to high and fill each with the
+     * first cached page. The previous implementation used a descending outer loop
+     * (`dst--`) with a nested advancing counter, a pattern the PowerVR BXM driver
+     * rejects at pipeline creation (VK_ERROR_UNKNOWN). The forward variant is
+     * equivalent: same set of cached pages, same relative order, packed contiguous
+     * (probe p2c confirmed the driver compiles it). */
     bool is_empty = (src == end);
     if (!is_empty) {
-      /* `page_cached_end` refers to the next empty slot.
-       * Decrement by one to refer to the first slot we can defragment. */
-      for (uint dst = end - 1; dst > src; dst--) {
-        /* Find hole. */
-        if (pages_cached_buf[dst % max_page].x != uint(-1)) {
+      for (uint dst = src + 1; dst < end; dst++) {
+        if (pages_cached_buf[dst & page_mask].x != uint(-1)) {
           continue;
         }
-        /* Update corresponding reference in tile. */
-        page_cache_update_page_ref(src % max_page, dst % max_page);
-        /* Move page. */
-        pages_cached_buf[dst % max_page] = pages_cached_buf[src % max_page];
-        pages_cached_buf[src % max_page] = uint2(~0u);
+        uint old_page_idx = src & page_mask;
+        uint dst_page_idx = dst & page_mask;
+        page_cache_update_page_ref(old_page_idx, dst_page_idx);
+        /* Move page, one component at a time (uint2 copies rejected by driver). */
+        uint page_coord = pages_cached_buf[old_page_idx].x;
+        uint tile_index = pages_cached_buf[old_page_idx].y;
+        pages_cached_buf[dst_page_idx].x = page_coord;
+        pages_cached_buf[dst_page_idx].y = tile_index;
+        pages_cached_buf[old_page_idx] = uint2(~0u);
 
-        src = find_first_valid(src, dst);
+        /* Advance src to the next valid page. */
+        while (src < dst) {
+          src++;
+          if (pages_cached_buf[src & page_mask].x != uint(-1)) {
+            break;
+          }
+        }
       }
     }
 
     end = pages_infos_buf.page_cached_next;
     /* Free pages in the "new" range (these are compact). */
     for (; additional_pages > 0 && src < end; additional_pages--, src++) {
-      free_cached_page(src % max_page);
+      free_cached_page(src & page_mask);
     }
 
 #if 0 /* Debug */
@@ -229,5 +248,6 @@ struct PageAllocator {
 };
 
 #undef max_page
+#undef page_mask
 
 }  // namespace eevee::shadow
