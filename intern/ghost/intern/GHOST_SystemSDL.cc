@@ -544,8 +544,16 @@ static SDL_Window *SDL_GetWindowFromID_fallback(SDL_WindowID id)
   }
   return sdl_win;
 }
-
 #ifdef __ANDROID__
+struct TouchLongPress {
+  bool pending = false, active = false;
+  uint64_t deadline = 0;
+  SDL_WindowID window_id = 0;
+  int32_t x = 0, y = 0;
+};
+static TouchLongPress g_long_press;
+
+
 void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
 {
   /* SDL identifies touch events synthesized from pen and mouse input explicitly. Their original
@@ -622,6 +630,7 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
     touch_previous_y_ = 0.0f;
     touch_previous_distance_ = 0.0f;
     touch_previous_angle_ = 0.0f;
+    g_long_press.pending = g_long_press.active = false;
   };
 
   auto find_touch = [&]() {
@@ -634,6 +643,10 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
   if (is_down) {
     if (find_touch() != active_touches_.end()) {
       return;
+    }
+    if (!active_touches_.empty()) {
+      if (g_long_press.active) return;
+      g_long_press.pending = false;
     }
     if (active_touches_.empty()) {
       primary_touch_window_id_ = sdl_sub_evt.windowID;
@@ -754,6 +767,8 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
       touch_start_x_ = touch_previous_x_ = sdl_sub_evt.x;
       touch_start_y_ = touch_previous_y_ = sdl_sub_evt.y;
       set_cursor(sdl_sub_evt.x, sdl_sub_evt.y);
+      g_long_press = {true, false, getMilliSeconds() + 500,
+                      sdl_sub_evt.windowID, touch_cursor_x_, touch_cursor_y_};
     }
     else if (previous_gesture_mode == TouchGestureMode::MultiFingerTapPending) {
       /* Replacing an already released finger does not extend the same tap. */
@@ -802,6 +817,12 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
     touch->x = sdl_sub_evt.x;
     touch->y = sdl_sub_evt.y;
 
+    if (g_long_press.active) {
+      set_cursor(touch->x, touch->y);
+      push_cursor();
+      return;
+    }
+
     if (touch_gesture_mode_ == TouchGestureMode::TapPending) {
       set_cursor(touch->x, touch->y);
       const float delta_x = (touch->x - touch_start_x_) * width;
@@ -809,6 +830,7 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
 
       if (delta_x * delta_x + delta_y * delta_y >= drag_threshold * drag_threshold) {
         touch_gesture_mode_ = TouchGestureMode::OneFingerDrag;
+        g_long_press.pending = false;
         const int32_t delta_x_int = int32_t(delta_x);
         const int32_t delta_y_int = int32_t(delta_y);
         const int32_t current_x = touch_cursor_x_;
@@ -901,6 +923,18 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
 
   touch->x = sdl_sub_evt.x;
   touch->y = sdl_sub_evt.y;
+
+  if (g_long_press.active) {
+    set_cursor(touch->x, touch->y);
+    push_cursor();
+    pushEvent(std::make_unique<GHOST_EventButton>(event_ms, GHOST_kEventButtonUp, window,
+        GHOST_kButtonMaskRight, GHOST_TABLET_DATA_NONE, true, false,
+        touch_cursor_x_, touch_cursor_y_));
+    pushEvent(std::make_unique<GHOST_Event>(event_ms, GHOST_kEventCursorHoverClear, window));
+    reset_touch_state();
+    return;
+  }
+  g_long_press.pending = false;
 
   if (touch_gesture_mode_ == TouchGestureMode::MultiFingerTapPending) {
     if (!is_canceled && multi_finger_tap_is_valid()) {
@@ -1474,6 +1508,9 @@ bool GHOST_SystemSDL::processEvents(bool waitForEvent)
     if (waitForEvent && dirty_windows_.empty() && !SDL_HasEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST))
     {
       uint64_t next = timerMgr->nextFireTime();
+#ifdef __ANDROID__
+      if (g_long_press.pending) next = std::min(next, g_long_press.deadline);
+#endif
 
       if (next == GHOST_kFireTimeNever) {
         SDL_WaitEventTimeout(nullptr, -1);
@@ -1498,6 +1535,23 @@ bool GHOST_SystemSDL::processEvents(bool waitForEvent)
       processEvent(&sdl_event);
       anyProcessed = true;
     }
+
+#ifdef __ANDROID__
+    if (g_long_press.pending && getMilliSeconds() >= g_long_press.deadline) {
+      g_long_press.pending = false;
+      if (GHOST_WindowSDL *win = findGhostWindow(SDL_GetWindowFromID(g_long_press.window_id))) {
+        g_long_press.active = true;
+        pushEvent(std::make_unique<GHOST_EventCursor>(getMilliSeconds(),
+            GHOST_kEventCursorMove, win, g_long_press.x, g_long_press.y,
+            GHOST_TABLET_DATA_NONE, false, g_long_press.x, g_long_press.y,
+            true));
+        pushEvent(std::make_unique<GHOST_EventButton>(getMilliSeconds(), GHOST_kEventButtonDown, win,
+            GHOST_kButtonMaskRight, GHOST_TABLET_DATA_NONE, true, false,
+            g_long_press.x, g_long_press.y));
+        anyProcessed = true;
+      }
+    }
+#endif
 
     if (generateWindowExposeEvents()) {
       anyProcessed = true;
