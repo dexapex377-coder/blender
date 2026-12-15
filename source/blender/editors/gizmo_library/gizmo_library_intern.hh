@@ -28,29 +28,13 @@ struct wmWindow;
  */
 #define WM_GIZMO_SELECT_BIAS 6.0f
 
-/**
- * Android touch: increased select bias for finger touch interactions.
- * Uses the touch target size (48dp converted to pixels) for easier selection.
- */
-static inline float WM_gizmo_select_bias_touch(const bContext *C, bool select)
-{
-#ifdef __ANDROID__
-  if (select) {
-    wmWindow *win = CTX_wm_window(C);
-    if (win && WM_window_is_touch_interaction(win)) {
-      /* Use touch target size for easier selection with finger. */
-      const float touch_target_px = WM_window_touch_target_px(win);
-      return touch_target_px * 0.5f;  /* Half the touch target as selection bias */
-    }
-  }
-#endif
-  return WM_gizmo_select_bias(select);
-}
-
 static inline float WM_gizmo_select_bias(bool select)
 {
   return select ? WM_GIZMO_SELECT_BIAS * UI_SCALE_FAC : 0.0f;
 }
+
+/* Android touch: forward declaration for touch-aware select bias. */
+float WM_gizmo_select_bias_touch(const bContext *C, bool select);
 
 /**
  * Data for common interactions. Used in `gizmo_library_utils.cc` functions.
