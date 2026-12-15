@@ -360,7 +360,7 @@ bool ED_screen_edge_snap_for_touch(wmWindow *win, int xy[2]);
  * Returns the edge if the point is within half the touch target size of a movable edge.
  * \param drag_axis: 0 = any, 1 = horizontal edge (vertical drag), 2 = vertical edge (horizontal drag).
  */
-ScrEdge *ED_screen_finger_edge(wmWindow *win, const bScreen *screen, int x, int y, int drag_axis = 0);
+ScrEdge *ED_screen_finger_edge(const wmWindow *win, const bScreen *screen, int x, int y, int drag_axis = 0);
 
 /**
  * Make this screen usable.

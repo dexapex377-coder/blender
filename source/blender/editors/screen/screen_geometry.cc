@@ -183,7 +183,7 @@ ScrEdge *screen_geom_find_active_scredge(const wmWindow *win,
  * Returns the edge if the point is within half the touch target size of a movable edge.
  * \param drag_axis: 0 = any, 1 = horizontal edge (vertical drag), 2 = vertical edge (horizontal drag).
  */
-ScrEdge *ED_screen_finger_edge(wmWindow *win, const bScreen *screen, int x, int y, int drag_axis)
+ScrEdge *ED_screen_finger_edge(const wmWindow *win, const bScreen *screen, int x, int y, int drag_axis)
 {
   if ((U.app_flag & USER_APP_LOCK_EDGE_RESIZE) || win == nullptr || screen == nullptr) {
     return nullptr;
