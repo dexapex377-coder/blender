@@ -843,6 +843,11 @@ def km_screen(params):
         ("ed.redo", {"type": 'Z', "value": 'PRESS', "shift": True, "ctrl": True, "repeat": True}, None),
         ("ed.undo", {"type": 'TOUCH_TWO_FINGER_TAP', "value": 'PRESS', "any": True}, None),
         ("ed.redo", {"type": 'TOUCH_THREE_FINGER_TAP', "value": 'PRESS', "any": True}, None),
+        # Android touch: double tap to frame all (View All).
+        ("view3d.view_all", {"type": 'TOUCH_DOUBLE_TAP', "value": 'PRESS', "any": True}, None),
+        ("image.view_all", {"type": 'TOUCH_DOUBLE_TAP', "value": 'PRESS', "any": True}, None),
+        ("sequencer.view_all", {"type": 'TOUCH_DOUBLE_TAP', "value": 'PRESS', "any": True}, None),
+        ("clip.view_all", {"type": 'TOUCH_DOUBLE_TAP', "value": 'PRESS', "any": True}, None),
         # Render
         ("render.render", {"type": 'F12', "value": 'PRESS'},
          {"properties": [("use_viewport", True)]}),

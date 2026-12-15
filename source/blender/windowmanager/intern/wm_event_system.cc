@@ -6640,6 +6640,12 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
       event.val = KM_PRESS;
       wm_event_add_intern(win, &event);
       break;
+    case GHOST_kEventDoubleTap:
+      event.type = TOUCH_DOUBLE_TAP;
+      event.val = KM_PRESS;
+      event.flag |= WM_EVENT_TOUCH;
+      wm_event_add_intern(win, &event);
+      break;
     /* Mouse button. */
     case GHOST_kEventButtonDown:
     case GHOST_kEventButtonUp: {
