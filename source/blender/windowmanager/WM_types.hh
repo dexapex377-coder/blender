@@ -724,6 +724,16 @@ struct wmGesture {
   /** Free pointer to use for operator allocations (if set, its freed on exit). */
   wmGenericUserData user_data;
   ui::View2DEdgePanData *edge_pan_data;
+
+  /**
+   * Android touch: navigation hold stabilization.
+   * Stores the initial gesture position for stabilization (similar to iOS finger_reach).
+   * When a navigation gesture starts, the initial position is captured and used
+   * to stabilize the gesture target, reducing jitter from finger movement.
+   */
+  float2 nav_hold_init_pos;
+  bool nav_hold_active;
+  int nav_hold_threshold_px;
 };
 
 /* ************** wmEvent ************************ */
