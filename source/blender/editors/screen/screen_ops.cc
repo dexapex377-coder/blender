@@ -5321,7 +5321,7 @@ static void area_join_cancel(bContext *C, wmOperator *op)
   area_join_exit(C, op);
 }
 
-static void screen_area_touch_menu_create(bContext *C, ScrArea *area)
+void screen_area_touch_menu_create(bContext *C, ScrArea *area)
 {
   ui::PopupMenu *pup = ui::popup_menu_begin(C, "Area Options", ICON_NONE);
   ui::Layout &layout = *ui::popup_menu_layout(pup);
