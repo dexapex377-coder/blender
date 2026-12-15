@@ -52,6 +52,9 @@ wmGesture *WM_gesture_new(wmWindow *window, const ARegion *region, const wmEvent
   gesture->modal_state = GESTURE_MODAL_NOP;
   gesture->move = false;
 
+  int xy[2];
+  WM_event_drag_start_xy(event, xy);
+
   /* Android touch: navigation hold stabilization (similar to iOS finger_reach).
    * For navigation gestures (rotate, pan, zoom), capture initial position
    * to stabilize the gesture target and reduce jitter. */
@@ -63,7 +66,6 @@ wmGesture *WM_gesture_new(wmWindow *window, const ARegion *region, const wmEvent
     /* Only activate for finger touch (not stylus/mouse). */
     if (event->flag & WM_EVENT_TOUCH) {
       gesture->nav_hold_active = true;
-      WM_event_drag_start_xy(event, xy);
       gesture->nav_hold_init_pos.x = float(xy[0]);
       gesture->nav_hold_init_pos.y = float(xy[1]);
       /* Use touch target size as stabilization threshold. */
@@ -71,9 +73,6 @@ wmGesture *WM_gesture_new(wmWindow *window, const ARegion *region, const wmEvent
     }
   }
 #endif
-
-  int xy[2];
-  WM_event_drag_start_xy(event, xy);
 
   if (ELEM(type,
            WM_GESTURE_RECT,
