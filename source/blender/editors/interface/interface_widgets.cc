@@ -52,6 +52,8 @@
 #include "GPU_matrix.hh"
 #include "GPU_state.hh"
 
+#include "WM_api.hh"
+
 #include "UI_abstract_view.hh"
 
 #include "IMB_colormanagement.hh"
@@ -3303,6 +3305,19 @@ static void widget_active_color(uiWidgetColors *wcol)
   color_mul_hsl_v3(wcol->text, 1.0f, 1.15f, dark ? 1.25f : 0.8f);
 }
 
+/**
+ * Android touch: whether the hover/pressed look shows for finger touch.
+ * A finger can't hover, so a control lights up only while the finger presses it;
+ * after the finger lifts the cursor stays over the control, but it no longer looks hovered.
+ */
+static bool android_touch_interaction_shown(const wmWindow *win)
+{
+  if (!win || !WM_window_is_touch_interaction(win)) {
+    return false;
+  }
+  return true;
+}
+
 static const uchar *widget_color_blend_from_flags(const uiWidgetStateColors *wcol_state,
                                                   const WidgetStateInfo *state,
                                                   const EmbossType emboss)
@@ -3383,6 +3398,18 @@ static void widget_state(WidgetType *wt, const WidgetStateInfo *state, EmbossTyp
      * position and so can draw without UI_HOVER set.  See D6503. */
     if (state->but_flag & UI_HOVER) {
       widget_active_color(&wt->wcol);
+    }
+  }
+
+  /* Android touch: show pressed/hover state for finger touch interactions.
+   * A finger can't hover, so a control lights up only while the finger presses it;
+   * after the finger lifts the cursor stays over the control, but it no longer looks hovered.
+   */
+  if (state->but_flag & UI_HOVER) {
+    if (wmWindow *win = WT_WIN(wt)) {
+      if (android_touch_interaction_shown(win)) {
+        widget_active_color(&wt->wcol);
+      }
     }
   }
 

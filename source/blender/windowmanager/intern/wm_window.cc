@@ -812,6 +812,16 @@ float WM_window_touch_target_px(const wmWindow *win)
   return ghost_window->getTouchTargetPx();
 }
 
+/**
+ * Check if the current interaction is a finger touch (not stylus/mouse).
+ * Returns true when a finger is currently pressing or was the last interaction.
+ * Used for touch-specific visual feedback (pressed states, hover suppression).
+ */
+bool WM_window_is_touch_interaction(const wmWindow *win)
+{
+  return win->runtime->cursor_is_touch;
+}
+
 /** \} */
 
 /* -------------------------------------------------------------------- */
