@@ -30,6 +30,8 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_screen.hh"
+
 namespace blender::ui {
 
 /* -------------------------------------------------------------------- */
@@ -349,11 +351,11 @@ static Button *button_find_touch_slop(const ARegion *region,
                                       const ButtonFindPollFn find_poll,
                                       const void *find_custom_data)
 {
+  /* Get active window from window manager (similar to iOS implementation). */
   wmWindow *win = nullptr;
-  for (ScrArea &area : region->id->areabase) {
-    if (area.win) {
-      win = area.win;
-      break;
+  if (wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr) {
+    if (wm->runtime) {
+      win = wm->runtime->winactive;
     }
   }
   if (!win || !WM_window_is_touch_interaction(win)) {
