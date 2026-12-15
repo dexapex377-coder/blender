@@ -403,9 +403,25 @@ static int gizmo_move_test_select(bContext *C, wmGizmo *gz, const int mval[2])
   /* The 'gz->scale_final' is already applied to the projection
    * when #WM_GIZMO_DRAW_NO_SCALE isn't set. */
   const float radius = (gz->flag & WM_GIZMO_DRAW_NO_SCALE) ? gz->scale_final : 1.0f;
-  if (len_squared_v2(point_local) < radius) {
+
+#ifdef __ANDROID__
+  /* Android touch: increase selection threshold for finger touch interactions. */
+  float threshold = radius * radius;
+  wmWindow *win = CTX_wm_window(C);
+  if (win && WM_window_is_touch_interaction(win)) {
+    const float touch_target_px = WM_window_touch_target_px(win);
+    /* Scale touch target to gizmo local space. */
+    const float touch_threshold = touch_target_px * 0.5f / std::max(gz->scale_final, 1e-6f);
+    threshold = std::max(threshold, touch_threshold * touch_threshold);
+  }
+  if (len_squared_v2(point_local) < threshold) {
     return 0;
   }
+#else
+  if (len_squared_v2(point_local) < radius * radius) {
+    return 0;
+  }
+#endif
 
   return -1;
 }

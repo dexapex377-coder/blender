@@ -273,7 +273,7 @@ static void gizmo_arrow_draw(const bContext * /*C*/, wmGizmo *gz)
 /**
  * Selection for 2D views.
  */
-static int gizmo_arrow_test_select(bContext * /*C*/, wmGizmo *gz, const int mval[2])
+static int gizmo_arrow_test_select(bContext *C, wmGizmo *gz, const int mval[2])
 {
   /* This following values are based on manual inspection of `verts[]` defined in
    * `geom_arrow_gizmo.cc`. */
@@ -301,6 +301,15 @@ static int gizmo_arrow_test_select(bContext * /*C*/, wmGizmo *gz, const int mval
   const float head_width = ARROW_SELECT_THRESHOLD_PX * scale_final * head_geo_x;
   const float stem_width = ARROW_SELECT_THRESHOLD_PX * scale_final * stem_geo_x;
   float select_threshold_base = gz->line_width * U.pixelsize;
+
+#ifdef __ANDROID__
+  /* Android touch: increase selection threshold for finger touch interactions. */
+  wmWindow *win = CTX_wm_window(C);
+  if (win && WM_window_is_touch_interaction(win)) {
+    const float touch_target_px = WM_window_touch_target_px(win);
+    select_threshold_base = std::max(select_threshold_base, touch_target_px * 0.5f);
+  }
+#endif
 
   const float mval_fl[2] = {float(mval[0]), float(mval[1])};
 
