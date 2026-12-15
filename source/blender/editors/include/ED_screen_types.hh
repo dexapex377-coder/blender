@@ -110,6 +110,11 @@ enum {
    * Only show the scroll-bars when the cursor is close.
    */
   AZONE_REGION_SCROLL,
+  /**
+   * Corner menu action zone for touch UI (Android only).
+   * Larger touch target in editor corners to open the area options menu.
+   */
+  AZONE_CORNER_MENU,
 };
 
 }  // namespace blender

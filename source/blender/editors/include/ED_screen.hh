@@ -423,6 +423,12 @@ void ED_screen_full_restore(bContext *C, ScrArea *area);
  * Otherwise, maximize with #ED_screen_state_toggle().
  */
 bScreen *ED_screen_state_maximized_create(bContext *C);
+
+/**
+ * Create the touch-friendly area options menu (split, join, maximize, duplicate, close).
+ * Used by the corner menu action zone on Android.
+ */
+void screen_area_touch_menu_create(bContext *C, ScrArea *area);
 /**
  * This function toggles: if area is maximized/full then the parent will be restored.
  *

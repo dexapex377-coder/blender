@@ -1087,6 +1087,9 @@ static AZone *area_actionzone_refresh_xy(ScrArea *area,
       if (az->type == AZONE_AREA) {
         break;
       }
+      if (az->type == AZONE_CORNER_MENU) {
+        break;
+      }
       if (az->type == AZONE_REGION_QUAD) {
         break;
       }
@@ -1343,6 +1346,25 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
     actionzone_exit(op);
     return OPERATOR_FINISHED;
   }
+
+#ifdef __ANDROID__
+  /* Corner menu action zone: tap to open area options menu.
+   * Only activate on genuine finger touch (not mouse/stylus).
+   * WM_EVENT_TOUCH is set for finger touches in wm_event_system.cc.
+   * Stylus has event->tablet.active != EVT_TABLET_NONE (1=stylus, 2=eraser). */
+  if (sad->az->type == AZONE_CORNER_MENU) {
+    const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
+                                 event->tablet.active == EVT_TABLET_NONE;
+    if (is_finger_touch && event->val == KM_RELEASE) {
+      ScrArea *corner_area = screen_actionzone_area(screen, az);
+      if (corner_area) {
+        screen_area_touch_menu_create(C, corner_area);
+      }
+    }
+    actionzone_exit(op);
+    return OPERATOR_FINISHED;
+  }
+#endif
 
   if (sad->az->type == AZONE_AREA && sad->modifier == 0) {
     actionzone_apply(C, op, sad->az->type, event);

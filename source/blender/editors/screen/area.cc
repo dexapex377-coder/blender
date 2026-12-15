@@ -1183,6 +1183,49 @@ static void area_azone_init(const wmWindow *win, const bScreen *screen, ScrArea 
     return;
   }
 
+#ifdef __ANDROID__
+  /* Corner menu action zones for touch UI (Android only).
+   * Added FIRST so they are checked before AZONE_AREA in the corner lookup. */
+  const float target_px = WM_window_touch_target_px(win);
+  const int touch_w = int(target_px * 1.2f);  /* Slightly larger than touch target */
+  const int touch_h = int(target_px * 1.2f);
+
+  /* Four corners: bottom-left, bottom-right, top-left, top-right */
+  const float corner_coords[4][4] = {
+      /* Bottom-left. */
+      {area->totrct.xmin - touch_w,
+       area->totrct.ymin - touch_h,
+       area->totrct.xmin + touch_w,
+       area->totrct.ymin + touch_h},
+      /* Bottom-right. */
+      {area->totrct.xmax - touch_w,
+       area->totrct.ymin - touch_h,
+       area->totrct.xmax + touch_w,
+       area->totrct.ymin + touch_h},
+      /* Top-left. */
+      {area->totrct.xmin - touch_w,
+       area->totrct.ymax - touch_h,
+       area->totrct.xmin + touch_w,
+       area->totrct.ymax + touch_h},
+      /* Top-right. */
+      {area->totrct.xmax - touch_w,
+       area->totrct.ymax - touch_h,
+       area->totrct.xmax + touch_w,
+       area->totrct.ymax + touch_h},
+  };
+
+  for (int i = 0; i < 4; i++) {
+    AZone *az = MEM_new<AZone>("actionzone");
+    BLI_addtail(&(area->actionzones), az);
+    az->type = AZONE_CORNER_MENU;
+    az->x1 = int(corner_coords[i][0]);
+    az->y1 = int(corner_coords[i][1]);
+    az->x2 = int(corner_coords[i][2]);
+    az->y2 = int(corner_coords[i][3]);
+    BLI_rcti_init(&az->rect, az->x1, az->x2, az->y1, az->y2);
+  }
+#endif
+
   /* Use a taller zone on the left side, the height of
    * the header, to make them easier to hit. The others
    * on the right are shorter to not interfere with
