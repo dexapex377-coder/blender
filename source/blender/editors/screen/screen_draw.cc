@@ -111,6 +111,13 @@ static void drawscredge_area(const ScrArea &area, float edge_thickness)
   GPU_batch_draw(batch);
 }
 
+/* Forward declaration for Android touch edge grabbers (defined below). */
+#ifdef __ANDROID__
+static void screen_draw_edge_grabbers(const wmWindow *win,
+                                      bScreen *screen,
+                                      const rcti &scissor_rect);
+#endif
+
 void ED_screen_draw_edges(wmWindow *win)
 {
   bScreen *screen = WM_window_get_active_screen(win);
@@ -230,13 +237,6 @@ void ED_screen_draw_edges(wmWindow *win)
   GPU_blend(GPU_BLEND_NONE);
   GPU_scissor_test(false);
 }
-
-/* Forward declaration for Android touch edge grabbers (defined below). */
-#ifdef __ANDROID__
-static void screen_draw_edge_grabbers(const wmWindow *win,
-                                      bScreen *screen,
-                                      const rcti &scissor_rect);
-#endif
 
 #ifdef __ANDROID__
 static void screen_draw_edge_grabbers(const wmWindow *win,
