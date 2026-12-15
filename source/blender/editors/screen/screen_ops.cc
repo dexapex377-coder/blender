@@ -102,8 +102,46 @@ namespace blender {
 #define KM_MODAL_SNAP_ON 3
 #define KM_MODAL_SNAP_OFF 4
 
+/* Android touch: global flag for finger drag in actionzone. */
+static bool g_azone_finger_drag = false;
+static bool g_area_dock_only = false;
+
+/* Android touch: global flag for area move finger drag. */
+static bool g_area_move_finger_drag = false;
+static int g_area_move_finger_drag_axis = 0;  /* 1=vertical, 2=horizontal */
+
 static wmOperatorStatus start_playback(bContext *C, int sync, int mode);
 static void stop_playback(bContext *C);
+
+/* Android touch: find region edge action zone within touch target distance. */
+static AZone *screen_actionzone_finger_region_edge(bScreen *screen, const int xy[2])
+{
+  wmWindow *win = nullptr;
+  for (ScrArea &area : screen->areabase) {
+    if (area.win) {
+      win = area.win;
+      break;
+    }
+  }
+  const float pad = win ? win->runtime->touch_target_px : (0.5f * UI_SCALE_FAC * 48.0f);
+  AZone *best = nullptr;
+  float best_dist = pad + 1.0f;
+  for (ScrArea &area : screen->areabase) {
+    for (AZone &zone : area.actionzones) {
+      if (zone.type != AZONE_REGION || zone.region == nullptr) {
+        continue;
+      }
+      const float dx = std::max({float(zone.x1 - xy[0]), 0.0f, float(xy[0] - zone.x2)});
+      const float dy = std::max({float(zone.y1 - xy[1]), 0.0f, float(xy[1] - zone.y2)});
+      const float dist = std::max(dx, dy);
+      if (dist <= pad && dist < best_dist) {
+        best_dist = dist;
+        best = &zone;
+      }
+    }
+  }
+  return best;
+}
 
 /* -------------------------------------------------------------------- */
 /** \name Public Poll API
@@ -1325,6 +1363,80 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
   bScreen *screen = CTX_wm_screen(C);
   AZone *az = screen_actionzone_find_xy(screen, event->xy);
 
+  /* Android touch: detect finger drag for area/region edge handling. */
+#ifdef __ANDROID__
+  const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
+                               event->tablet.active == EVT_TABLET_NONE;
+  const bool is_finger_drag = is_finger_touch && (event->val == KM_PRESS);
+  const bool is_finger_held = is_finger_touch && (event->val == KM_HELD);
+
+  g_azone_finger_drag = is_finger_drag;
+  g_area_dock_only = false;
+
+  const bool near_edge = is_finger_touch &&
+                         ED_screen_finger_edge(CTX_wm_window(C), screen, event->xy[0], event->xy[1], 0);
+
+  /* Finger tap on editor corner: open area options menu. */
+  if (is_finger_touch && !is_finger_drag && az && az->type == AZONE_AREA) {
+    if (ScrArea *corner_area = screen_actionzone_area(screen, az)) {
+      screen_area_touch_menu_create(C, corner_area);
+      return OPERATOR_FINISHED;
+    }
+  }
+
+  /* Held finger or header drag: pick up editor to move/dock. */
+  bool pick_up = false;
+  ScrArea *held_area = nullptr;
+  if (g_azone_finger_drag && !near_edge) {
+    held_area = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, event->xy);
+    if (held_area && ED_area_is_global(held_area)) {
+      held_area = nullptr;
+    }
+    if (held_area && is_finger_held) {
+      pick_up = true;
+    }
+    else if (held_area) {
+      ARegion *region = ED_area_find_region_xy_visual(held_area, RGN_TYPE_ANY, event->xy);
+      rcti point;
+      BLI_rcti_init(&point, event->xy[0], event->xy[0], event->xy[1], event->xy[1]);
+      pick_up = region && ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) &&
+                ui::region_but_find_rect_over(region, &point) == nullptr;
+    }
+  }
+
+  /* Finger drag on area edge or region edge: handle in area move/join. */
+  if (g_azone_finger_drag) {
+    /* Area edge drag: pass through to area move operator. */
+    if (az && az->type == AZONE_AREA) {
+      return OPERATOR_PASS_THROUGH;
+    }
+    /* Region edge drag: find region edge azone and use it. */
+    if (!near_edge && (az == nullptr || az->type != AZONE_REGION)) {
+      if (AZone *finger_az = screen_actionzone_finger_region_edge(screen, event->xy)) {
+        az = finger_az;
+      }
+    }
+  }
+
+  /* Held finger on top/status bar: nothing to move. */
+  if (is_finger_touch && is_finger_held && !near_edge && !pick_up) {
+    ScrArea *area_under = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, event->xy);
+    if (area_under == nullptr || ED_area_is_global(area_under)) {
+      return OPERATOR_FINISHED;
+    }
+  }
+
+  if (pick_up) {
+    for (AZone &zone : held_area->actionzones) {
+      if (zone.type == AZONE_AREA) {
+        az = &zone;
+        g_area_dock_only = true;
+        break;
+      }
+    }
+  }
+#endif
+
   /* Quick escape - Scroll azones only hide/unhide the scroll-bars,
    * they have their own handling. */
   if (az == nullptr || ELEM(az->type, AZONE_REGION_SCROLL)) {
@@ -1353,8 +1465,6 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
    * WM_EVENT_TOUCH is set for finger touches in wm_event_system.cc.
    * Stylus has event->tablet.active != EVT_TABLET_NONE (1=stylus, 2=eraser). */
   if (sad->az->type == AZONE_CORNER_MENU) {
-    const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
-                                 event->tablet.active == EVT_TABLET_NONE;
     if (is_finger_touch && event->val == KM_RELEASE) {
       ScrArea *corner_area = screen_actionzone_area(screen, az);
       if (corner_area) {
@@ -2082,6 +2192,17 @@ static bool area_move_reinit(bContext *C, wmOperator *op, bool extend, const int
   }
 
   ScrEdge *actedge = screen_geom_find_active_scredge(win, screen, xy[0], xy[1]);
+
+#ifdef __ANDROID__
+  /* Android touch: finger drag uses expanded edge zone. */
+  const bool finger_drag = g_area_move_finger_drag;
+  if (finger_drag && g_area_move_finger_drag_axis) {
+    if (ScrEdge *finger_edge = ED_screen_finger_edge(win, screen, xy[0], xy[1], g_area_move_finger_drag_axis)) {
+      actedge = finger_edge;
+    }
+  }
+#endif
+
   if (actedge == nullptr) {
     md->can_extend = false;
     md->extending = false;
@@ -2139,7 +2260,35 @@ static bool area_move_init(bContext *C, wmOperator *op, bool extend)
   /* setup */
   ScrEdge *actedge = screen_geom_find_active_scredge(win, screen, x, y);
 
+#ifdef __ANDROID__
+  /* Android touch: finger drag uses expanded edge zone within touch target distance. */
+  const bool finger_drag = g_area_move_finger_drag;
+  if (finger_drag) {
+    /* Determine drag axis: 1=vertical (horizontal edge), 2=horizontal (vertical edge). */
+    int drag_axis = g_area_move_finger_drag_axis;
+    if (drag_axis == 0) {
+      /* Auto-detect: check if near horizontal or vertical edge. */
+      ScrEdge *h_edge = ED_screen_finger_edge(win, screen, x, y, 1);
+      ScrEdge *v_edge = ED_screen_finger_edge(win, screen, x, y, 2);
+      if (h_edge && !v_edge) {
+        drag_axis = 1;
+      }
+      else if (v_edge && !h_edge) {
+        drag_axis = 2;
+      }
+      else {
+        drag_axis = 1;  /* default */
+      }
+      g_area_move_finger_drag_axis = drag_axis;
+    }
+    if (ScrEdge *finger_edge = ED_screen_finger_edge(win, screen, x, y, g_area_move_finger_drag_axis)) {
+      actedge = finger_edge;
+    }
+  }
+  if (area && !finger_drag) {
+#else
   if (area) {
+#endif
     /* Favor scroll bars and action zones over expanded edge zone. */
     const int xy[2] = {x, y};
     if (ED_area_actionzone_find_xy(area, xy)) {
@@ -2526,6 +2675,18 @@ static wmOperatorStatus area_move_invoke(bContext *C, wmOperator *op, const wmEv
   RNA_int_set(op->ptr, "x", event->xy[0]);
   RNA_int_set(op->ptr, "y", event->xy[1]);
 
+#ifdef __ANDROID__
+  /* Android touch: detect finger drag for edge handling. */
+  const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
+                               event->tablet.active == EVT_TABLET_NONE;
+  g_area_move_finger_drag = is_finger_touch && (event->val == KM_PRESS);
+  g_area_move_finger_drag_axis = 0;
+  if (g_area_move_finger_drag) {
+    /* Determine drag axis from initial touch. We'll refine in area_move_init. */
+    g_area_move_finger_drag_axis = 1;  /* default to vertical */
+  }
+#endif
+
   if (!area_move_init(C, op, event->modifier & KM_SHIFT)) {
     return OPERATOR_PASS_THROUGH;
   }
@@ -2584,6 +2745,16 @@ static wmOperatorStatus area_move_modal(bContext *C, wmOperator *op, const wmEve
       if (!md->extending) {
         ScrEdge *actedge = screen_geom_find_active_scredge(
             win, screen, event->xy[0], event->xy[1]);
+
+#ifdef __ANDROID__
+        /* Android touch: finger drag uses expanded edge zone. */
+        if (g_area_move_finger_drag && g_area_move_finger_drag_axis) {
+          if (ScrEdge *finger_edge = ED_screen_finger_edge(win, screen, event->xy[0], event->xy[1], g_area_move_finger_drag_axis)) {
+            actedge = finger_edge;
+          }
+        }
+#endif
+
         md->can_extend = actedge && screen_geom_edge_can_extend(md->win, actedge);
       }
 
