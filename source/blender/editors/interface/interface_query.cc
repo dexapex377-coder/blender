@@ -32,6 +32,8 @@
 
 #include "ED_screen.hh"
 
+#include "BKE_global.hh"
+
 namespace blender::ui {
 
 /* -------------------------------------------------------------------- */
