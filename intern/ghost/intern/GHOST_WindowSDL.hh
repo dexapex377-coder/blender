@@ -113,4 +113,6 @@ class GHOST_WindowSDL : public GHOST_Window {
   }
 
   uint16_t getDPIHint() override;
+
+  float getTouchTargetPx() override;
 };
