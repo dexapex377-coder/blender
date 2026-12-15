@@ -145,6 +145,8 @@ struct WidgetStateInfo {
   bool has_hold_action : 1;
   /** The button is in text input mode. */
   bool is_text_input : 1;
+  /** Window for touch interaction checks. */
+  const wmWindow *win = nullptr;
 };
 
 static const WidgetStateInfo STATE_INFO_NULL = {0};
@@ -3310,9 +3312,9 @@ static void widget_active_color(uiWidgetColors *wcol)
  * A finger can't hover, so a control lights up only while the finger presses it;
  * after the finger lifts the cursor stays over the control, but it no longer looks hovered.
  */
-static bool android_touch_interaction_shown(const wmWindow *win)
+static bool android_touch_interaction_shown(const WidgetStateInfo *state)
 {
-  if (!win || !WM_window_is_touch_interaction(win)) {
+  if (!state->win || !WM_window_is_touch_interaction(state->win)) {
     return false;
   }
   return true;
@@ -3406,10 +3408,8 @@ static void widget_state(WidgetType *wt, const WidgetStateInfo *state, EmbossTyp
    * after the finger lifts the cursor stays over the control, but it no longer looks hovered.
    */
   if (state->but_flag & UI_HOVER) {
-    if (wmWindow *win = WT_WIN(wt)) {
-      if (android_touch_interaction_shown(win)) {
-        widget_active_color(&wt->wcol);
-      }
+    if (android_touch_interaction_shown(state)) {
+      widget_active_color(&wt->wcol);
     }
   }
 
@@ -6094,6 +6094,7 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   state.but_drawflag = but->drawflag;
   state.emboss = but->emboss;
   state.draw_as_link = button_draw_as_link(but);
+  state.win = CTX_wm_window(C);
 
   /* Override selected flag for drawing. */
   if (but->flag & UI_SELECT_DRAW) {
