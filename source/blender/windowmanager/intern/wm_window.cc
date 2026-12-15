@@ -800,6 +800,18 @@ float WM_window_dpi_get_scale(const wmWindow *win)
   return dpi / float(dpi_base);
 }
 
+/**
+ * Returns the touch target size in window (buffer) pixels.
+ * This is the recommended size for touch targets (buttons, edges, grabbers).
+ * On iOS this is 44 pt * UIScreen.scale (typically 88 px).
+ * On Android this is target_dp * content_scale / render_divisor.
+ */
+float WM_window_touch_target_px(const wmWindow *win)
+{
+  GHOST_IWindow *ghost_window = static_cast<GHOST_IWindow *>(win->runtime->ghostwin);
+  return ghost_window->getTouchTargetPx();
+}
+
 /** \} */
 
 /* -------------------------------------------------------------------- */

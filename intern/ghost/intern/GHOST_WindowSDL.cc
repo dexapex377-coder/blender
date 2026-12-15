@@ -713,3 +713,32 @@ uint16_t GHOST_WindowSDL::getDPIHint()
 
   return uint16_t(96.0f * scale);
 }
+
+float GHOST_WindowSDL::getTouchTargetPx()
+{
+#ifdef __ANDROID__
+  /* Target in dp (density-independent pixels). 48 dp is the Material Design minimum.
+   * Convert to buffer pixels: target_dp * content_scale / render_divisor.
+   * content_scale = densityDpi / 160 (from Java/SDL), same as getDPIHint() / 96.
+   * render_divisor = BLENDER_ANDROID_RENDER_DIVISOR (1-4, default 1). */
+  static const int divisor = []() {
+    const char *value = getenv("BLENDER_ANDROID_RENDER_DIVISOR");
+    const int v = value ? atoi(value) : 1;
+    return (v >= 1 && v <= 4) ? v : 1;
+  }();
+
+  SDL_DisplayID display_id = SDL_GetDisplayForWindow(sdl_win_);
+  if (display_id == 0) {
+    return 48.0f;
+  }
+
+  float content_scale = SDL_GetDisplayContentScale(display_id);
+  if (content_scale <= 0.0f) {
+    return 48.0f;
+  }
+
+  return 48.0f * content_scale / float(divisor);
+#else
+  return GHOST_Window::getTouchTargetPx();
+#endif
+}

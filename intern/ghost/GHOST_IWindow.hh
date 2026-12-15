@@ -396,6 +396,14 @@ class GHOST_IWindow {
    * */
   virtual GHOST_WindowHDRInfo getHDRInfo() = 0;
 
+  /**
+   * Returns the recommended touch target size in window pixels.
+   * On iOS this is 44 pt * UIScreen.scale (typically 88 px).
+   * On Android this is target_dp * content_scale / render_divisor.
+   * \return Touch target size in window (buffer) pixels.
+   */
+  virtual float getTouchTargetPx() = 0;
+
 #ifdef WITH_INPUT_IME
   /**
    * Enable IME attached to the given window, i.e. allows user-input

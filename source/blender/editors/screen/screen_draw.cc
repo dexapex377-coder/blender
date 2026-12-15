@@ -219,9 +219,143 @@ void ED_screen_draw_edges(wmWindow *win)
                              EDITORRADIUS);
   }
 
+#ifdef __ANDROID__
+  /* Draw touch edge grabbers (grab handles on edges between editors) only on Android
+   * and only when a touch interaction is active. */
+  if (win->runtime->cursor_is_touch) {
+    screen_draw_edge_grabbers(win, screen, scissor_rect);
+  }
+#endif
+
   GPU_blend(GPU_BLEND_NONE);
   GPU_scissor_test(false);
 }
+
+#ifdef __ANDROID__
+static void screen_draw_edge_grabbers(const wmWindow *win,
+                                      bScreen *screen,
+                                      const rcti &scissor_rect)
+{
+  const int *xy = win->runtime->eventstate->xy;
+
+  /* Find active edge under finger. */
+  ScrEdge *active = ED_screen_finger_edge(win, screen, xy[0], xy[1], 0);
+
+  /* The whole divider the active edge is part of: the edges in line with it, joined end to end. */
+  Vector<ScrEdge *> divider;
+  if (active) {
+    const bool horizontal = screen_geom_edge_is_horizontal(active);
+    const short line = horizontal ? active->v1->vec.y : active->v1->vec.x;
+    divider.append(active);
+    bool grew = true;
+    while (grew) {
+      grew = false;
+      for (ScrEdge &se : screen->edgebase) {
+        if (divider.contains(&se) || screen_geom_edge_is_horizontal(&se) != horizontal ||
+            (horizontal ? se.v1->vec.y : se.v1->vec.x) != line)
+        {
+          continue;
+        }
+        for (const ScrEdge *d : divider) {
+          if (ELEM(se.v1, d->v1, d->v2) || ELEM(se.v2, d->v1, d->v2)) {
+            divider.append(&se);
+            grew = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const float target_px = WM_window_touch_target_px(win);
+  const float px_per_dp = target_px / 48.0f;  /* 48 dp is the base unit */
+  const float thick = 2.5f * px_per_dp;
+  const float min_len = 60.0f * px_per_dp;
+  ui::draw_roundbox_corner_set(ui::CNR_ALL);
+
+  for (ScrEdge &se : screen->edgebase) {
+    const int2 a = {se.v1->vec.x, se.v1->vec.y};
+    const int2 b = {se.v2->vec.x, se.v2->vec.y};
+    const bool horizontal = (a.y == b.y);
+    /* Edges on the window's border can't be dragged. */
+    if (horizontal ? ELEM(a.y, scissor_rect.ymin, scissor_rect.ymax) :
+                     ELEM(a.x, scissor_rect.xmin, scissor_rect.xmax))
+    {
+      continue;
+    }
+    const float len = horizontal ? fabsf(float(b.x - a.x)) : fabsf(float(b.y - a.y));
+    /* Only an edge two visible editors share (not the edge of a collapsed or hidden one). */
+    const float off = float(U.border_width + 3) * px_per_dp;
+    const int mid[2] = {int(0.5f * float(a.x + b.x)), int(0.5f * float(a.y + b.y))};
+    const int side1[2] = {horizontal ? mid[0] : mid[0] - int(off),
+                          horizontal ? mid[1] - int(off) : mid[1]};
+    const int side2[2] = {horizontal ? mid[0] : mid[0] + int(off),
+                          horizontal ? mid[1] + int(off) : mid[1]};
+    const ScrArea *area1 = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, side1);
+    const ScrArea *area2 = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, side2);
+    if (area1 == nullptr || area2 == nullptr || area1 == area2) {
+      continue;
+    }
+
+    const float target = divider.contains(&se) ? 1.0f : 0.0f;
+
+    const float cx = 0.5f * float(a.x + b.x);
+    const float cy = 0.5f * float(a.y + b.y);
+    const float x0 = std::min(a.x, b.x), x1 = std::max(a.x, b.x);
+    const float y0 = std::min(a.y, b.y), y1 = std::max(a.y, b.y);
+
+    if (target > 0.0f) {
+      /* The glass bar along the whole edge: a light translucent fill with a bright rim. */
+      const float bar = (4.0f + 8.0f * target) * px_per_dp;
+      const float inset = 6.0f * px_per_dp;
+      rctf r;
+      if (horizontal) {
+        BLI_rctf_init(&r, x0 + inset, x1 - inset, y0 - bar * 0.5f, y0 + bar * 0.5f);
+      }
+      else {
+        BLI_rctf_init(&r, x0 - bar * 0.5f, x0 + bar * 0.5f, y0 + inset, y1 - inset);
+      }
+      const float rim[4] = {1.0f, 1.0f, 1.0f, 0.55f * target};
+      ui::draw_roundbox_4fv(&r, true, bar * 0.5f, rim);
+      BLI_rctf_pad(&r, -1.0f * px_per_dp, -1.0f * px_per_dp);
+      const float fill[4] = {0.62f, 0.64f, 0.68f, 0.42f * target};
+      const float well[4] = {0.06f, 0.06f, 0.07f, 0.85f * target};
+      ui::draw_roundbox_4fv(&r, true, bar * 0.5f - 1.0f * px_per_dp, well);
+      ui::draw_roundbox_4fv(&r, true, bar * 0.5f - 1.0f * px_per_dp, fill);
+      /* A specular highlight along the top or left of the glass. */
+      rctf hl = r;
+      if (horizontal) {
+        hl.ymin = hl.ymax - BLI_rctf_size_y(&r) * 0.4f;
+      }
+      else {
+        hl.xmax = hl.xmin + BLI_rctf_size_x(&r) * 0.4f;
+      }
+      BLI_rctf_pad(&hl, horizontal ? -bar * 0.5f : 0.0f, horizontal ? 0.0f : -bar * 0.5f);
+      const float spec[4] = {1.0f, 1.0f, 1.0f, 0.18f * target};
+      ui::draw_roundbox_4fv(&hl, true, std::min(BLI_rctf_size_x(&hl), BLI_rctf_size_y(&hl)) * 0.5f,
+                            spec);
+    }
+
+    if (len < min_len) {
+      continue;
+    }
+    /* The grabber in the middle: thin and faint at rest, larger and bright when active. */
+    const float grab_thick = thick + 1.5f * px_per_dp * target;
+    const float grab_len = std::min((30.0f + 22.0f * target) * px_per_dp, len * 0.4f);
+    rctf rect;
+    if (horizontal) {
+      BLI_rctf_init(&rect, cx - grab_len * 0.5f, cx + grab_len * 0.5f, cy - grab_thick * 0.5f,
+                    cy + grab_thick * 0.5f);
+    }
+    else {
+      BLI_rctf_init(&rect, cx - grab_thick * 0.5f, cx + grab_thick * 0.5f, cy - grab_len * 0.5f,
+                    cy + grab_len * 0.5f);
+    }
+    const float col[4] = {1.0f, 1.0f, 1.0f, 0.32f + 0.63f * target};
+    ui::draw_roundbox_4fv(&rect, true, grab_thick * 0.5f, col);
+  }
+}
+#endif
 
 void screen_draw_move_highlight(const wmWindow *win,
                                 bScreen *screen,

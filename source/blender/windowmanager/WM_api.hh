@@ -532,6 +532,14 @@ void WM_window_dpi_set_userdef(const wmWindow *win);
 float WM_window_dpi_get_scale(const wmWindow *win);
 
 /**
+ * Returns the touch target size in window (buffer) pixels.
+ * This is the recommended size for touch targets (buttons, edges, grabbers).
+ * On iOS this is 44 pt * UIScreen.scale (typically 88 px).
+ * On Android this is target_dp * content_scale / render_divisor.
+ */
+float WM_window_touch_target_px(const wmWindow *win);
+
+/**
  * Give a title to a window. With "Title" unspecified or nullptr, it is generated
  * automatically from window settings and areas. Only use custom title when really needed.
  */

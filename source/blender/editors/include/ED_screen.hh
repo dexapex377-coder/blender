@@ -355,6 +355,14 @@ void ED_screen_draw_edges(wmWindow *win);
 bool ED_screen_edge_snap_for_touch(wmWindow *win, int xy[2]);
 
 /**
+ * Find an editor edge within the touch target radius of the given coordinates.
+ * This is the Android equivalent of iOS's ED_screen_ios_finger_edge_ex.
+ * Returns the edge if the point is within half the touch target size of a movable edge.
+ * \param drag_axis: 0 = any, 1 = horizontal edge (vertical drag), 2 = vertical edge (horizontal drag).
+ */
+ScrEdge *ED_screen_finger_edge(wmWindow *win, const bScreen *screen, int x, int y, int drag_axis = 0);
+
+/**
  * Make this screen usable.
  * for file read and first use, for scaling window, area moves.
  */
