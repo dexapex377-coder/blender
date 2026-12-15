@@ -1190,28 +1190,29 @@ static void area_azone_init(const wmWindow *win, const bScreen *screen, ScrArea 
   const int touch_w = int(target_px * 1.2f);  /* Slightly larger than touch target */
   const int touch_h = int(target_px * 1.2f);
 
-  /* Four corners: bottom-left, bottom-right, top-left, top-right */
+  /* Four corners: bottom-left, bottom-right, top-left, top-right.
+   * Cast to float to avoid narrowing conversion warnings (int -> float in initializer list). */
   const float corner_coords[4][4] = {
       /* Bottom-left. */
-      {area->totrct.xmin - touch_w,
-       area->totrct.ymin - touch_h,
-       area->totrct.xmin + touch_w,
-       area->totrct.ymin + touch_h},
+      {float(area->totrct.xmin - touch_w),
+       float(area->totrct.ymin - touch_h),
+       float(area->totrct.xmin + touch_w),
+       float(area->totrct.ymin + touch_h)},
       /* Bottom-right. */
-      {area->totrct.xmax - touch_w,
-       area->totrct.ymin - touch_h,
-       area->totrct.xmax + touch_w,
-       area->totrct.ymin + touch_h},
+      {float(area->totrct.xmax - touch_w),
+       float(area->totrct.ymin - touch_h),
+       float(area->totrct.xmax + touch_w),
+       float(area->totrct.ymin + touch_h)},
       /* Top-left. */
-      {area->totrct.xmin - touch_w,
-       area->totrct.ymax - touch_h,
-       area->totrct.xmin + touch_w,
-       area->totrct.ymax + touch_h},
+      {float(area->totrct.xmin - touch_w),
+       float(area->totrct.ymax - touch_h),
+       float(area->totrct.xmin + touch_w),
+       float(area->totrct.ymax + touch_h)},
       /* Top-right. */
-      {area->totrct.xmax - touch_w,
-       area->totrct.ymax - touch_h,
-       area->totrct.xmax + touch_w,
-       area->totrct.ymax + touch_h},
+      {float(area->totrct.xmax - touch_w),
+       float(area->totrct.ymax - touch_h),
+       float(area->totrct.xmax + touch_w),
+       float(area->totrct.ymax + touch_h)},
   };
 
   for (int i = 0; i < 4; i++) {
