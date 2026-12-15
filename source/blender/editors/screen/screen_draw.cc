@@ -220,11 +220,6 @@ void ED_screen_draw_edges(wmWindow *win)
   }
 
 #ifdef __ANDROID__
-/* Forward declaration for screen_draw_edge_grabbers (defined below). */
-static void screen_draw_edge_grabbers(const wmWindow *win,
-                                      bScreen *screen,
-                                      const rcti &scissor_rect);
-
   /* Draw touch edge grabbers (grab handles on edges between editors) only on Android
    * and only when a touch interaction is active. */
   if (win->runtime->cursor_is_touch) {
@@ -235,6 +230,13 @@ static void screen_draw_edge_grabbers(const wmWindow *win,
   GPU_blend(GPU_BLEND_NONE);
   GPU_scissor_test(false);
 }
+
+/* Forward declaration for Android touch edge grabbers (defined below). */
+#ifdef __ANDROID__
+static void screen_draw_edge_grabbers(const wmWindow *win,
+                                      bScreen *screen,
+                                      const rcti &scissor_rect);
+#endif
 
 #ifdef __ANDROID__
 static void screen_draw_edge_grabbers(const wmWindow *win,
