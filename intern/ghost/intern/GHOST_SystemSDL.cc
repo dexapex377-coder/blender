@@ -992,7 +992,10 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
     constexpr uint64_t double_tap_timeout_ms = 350;
     constexpr float double_tap_threshold_pts = 40.0f;
 
-    const float double_tap_threshold = double_tap_threshold_pts * window->getDPIHint() / 72.0f;
+    /* Get DPI from the SDL window. */
+    GHOST_WindowSDL *sdl_window = static_cast<GHOST_WindowSDL *>(window);
+    const float dpi = sdl_window->getDPIHint();
+    const float double_tap_threshold = double_tap_threshold_pts * dpi / 72.0f;
     const float dx = (touch->x - last_tap_x) * width;
     const float dy = (touch->y - last_tap_y) * height;
     const float dist_sq = dx * dx + dy * dy;
