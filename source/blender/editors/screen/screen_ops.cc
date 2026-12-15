@@ -114,16 +114,9 @@ static wmOperatorStatus start_playback(bContext *C, int sync, int mode);
 static void stop_playback(bContext *C);
 
 /* Android touch: find region edge action zone within touch target distance. */
-static AZone *screen_actionzone_finger_region_edge(bScreen *screen, const int xy[2])
+static AZone *screen_actionzone_finger_region_edge(wmWindow *win, bScreen *screen, const int xy[2])
 {
-  wmWindow *win = nullptr;
-  for (ScrArea &area : screen->areabase) {
-    if (area.win) {
-      win = area.win;
-      break;
-    }
-  }
-  const float pad = win ? win->runtime->touch_target_px : (0.5f * UI_SCALE_FAC * 48.0f);
+  const float pad = win ? WM_window_touch_target_px(win) : (0.5f * UI_SCALE_FAC * 48.0f);
   AZone *best = nullptr;
   float best_dist = pad + 1.0f;
   for (ScrArea &area : screen->areabase) {
@@ -1367,8 +1360,7 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
 #ifdef __ANDROID__
   const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
                                event->tablet.active == EVT_TABLET_NONE;
-  const bool is_finger_drag = is_finger_touch && (event->val == KM_PRESS);
-  const bool is_finger_held = is_finger_touch && (event->val == KM_HELD);
+  const bool is_finger_drag = is_finger_touch && (event->val == KM_PRESS_DRAG);
 
   g_azone_finger_drag = is_finger_drag;
   g_area_dock_only = false;
@@ -1384,7 +1376,7 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
     }
   }
 
-  /* Held finger or header drag: pick up editor to move/dock. */
+  /* Header drag: pick up editor to move/dock. */
   bool pick_up = false;
   ScrArea *held_area = nullptr;
   if (g_azone_finger_drag && !near_edge) {
@@ -1392,10 +1384,7 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
     if (held_area && ED_area_is_global(held_area)) {
       held_area = nullptr;
     }
-    if (held_area && is_finger_held) {
-      pick_up = true;
-    }
-    else if (held_area) {
+    if (held_area) {
       ARegion *region = ED_area_find_region_xy_visual(held_area, RGN_TYPE_ANY, event->xy);
       rcti point;
       BLI_rcti_init(&point, event->xy[0], event->xy[0], event->xy[1], event->xy[1]);
@@ -1412,14 +1401,17 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
     }
     /* Region edge drag: find region edge azone and use it. */
     if (!near_edge && (az == nullptr || az->type != AZONE_REGION)) {
-      if (AZone *finger_az = screen_actionzone_finger_region_edge(screen, event->xy)) {
+      wmWindow *win = CTX_wm_window(C);
+      if (AZone *finger_az = screen_actionzone_finger_region_edge(win, screen, event->xy)) {
         az = finger_az;
       }
     }
   }
 
-  /* Held finger on top/status bar: nothing to move. */
-  if (is_finger_touch && is_finger_held && !near_edge && !pick_up) {
+  /* Long press (held finger) on top/status bar: nothing to move.
+   * For Android, we detect long press via a timer in the modal handler.
+   * Here we just skip pick-up for non-drag touches on global areas. */
+  if (is_finger_touch && !is_finger_drag && !near_edge && !pick_up) {
     ScrArea *area_under = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY, event->xy);
     if (area_under == nullptr || ED_area_is_global(area_under)) {
       return OPERATOR_FINISHED;
