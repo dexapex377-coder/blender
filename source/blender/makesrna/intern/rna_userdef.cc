@@ -5617,17 +5617,17 @@ static void rna_def_userdef_view(BlenderRNA *brna)
 
   /* Android Touch UI */
   prop = RNA_def_property(srna, "touch_ui_enabled", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_enabled");
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_enabled", 1);
   RNA_def_property_ui_text(prop, "Touch UI", "Enable touch UI adaptations for mobile devices");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
   prop = RNA_def_property(srna, "touch_ui_hit_slop", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_hit_slop");
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_hit_slop", 1);
   RNA_def_property_ui_text(prop, "Hit Slop", "Expand button touch targets for easier finger interaction");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
   prop = RNA_def_property(srna, "touch_ui_double_tap", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_double_tap");
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_double_tap", 1);
   RNA_def_property_ui_text(prop, "Double Tap", "Double tap to frame all in editors");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
