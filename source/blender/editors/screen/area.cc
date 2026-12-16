@@ -1758,9 +1758,9 @@ static void region_rect_recursive(
    * adjust the overlap_remainder to keep overlays inside the native chrome. */
   if (region == area->regionbase.first() &&
       area->spacetype == SPACE_VIEW3D &&
-      ed::touch::frame_active())
+      touch::frame_active())
   {
-    ed::touch::frame_overlap_rect(area, overlap_remainder);
+    touch::frame_overlap_rect(area, overlap_remainder);
   }
 
   int prev_winx = region->winx;
@@ -2171,8 +2171,8 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
   area->totrct.ymax = area->v2->vec.y;
 
   /* Touch UI frame: let the frame override the area's run-time rectangle. */
-  if (ed::touch::frame_active()) {
-    ed::touch::frame_area_rect(screen, area, window_rect);
+  if (touch::frame_active()) {
+    touch::frame_area_rect(screen, area, window_rect);
     return;
   }
 
