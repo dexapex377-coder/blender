@@ -162,13 +162,9 @@ static void touch_ui_layout(wmWindow *win)
 {
   g_buttons.clear();
 
-  int win_w, win_h;
-  WM_window_rect_calc(win, &win_rect); /* placeholder, replaced below */
-  (void)win_h;
-
   rcti rect;
   WM_window_rect_calc(win, &rect);
-  win_w = BLI_rcti_size_x(&rect);
+  const int win_w = BLI_rcti_size_x(&rect);
 
   const int bs = btn_size;
   const int gap = btn_gap;
@@ -218,6 +214,73 @@ static void touch_ui_layout(wmWindow *win)
     btn.opname = right_ops[i];
     g_buttons.append(btn);
     x -= bs + gap;
+  }
+
+  /* Floating header groups under the top bar (mode, transform, view). */
+  const int group_y = top_bar_height + gap;
+  const int group_h = bs;
+
+  /* Group 1: Mode - mode selector + View/Select/Add/Object menus. */
+  int gx = 8;
+  TouchButton mode_btn;
+  BLI_rcti_init(&mode_btn.rect, gx, gx + bs, group_y, group_y + group_h);
+  mode_btn.icon = ICON_OBJECT_MODE;
+  mode_btn.opname = "WM_MT_button_context_menu";
+  g_buttons.append(mode_btn);
+  gx += bs + gap;
+
+  static const int mode_icons[] = {ICON_VIEW_SELECT, ICON_ADD, ICON_OBJECT_ORIGIN};
+  static const char *mode_ops[] = {
+      "VIEW3D_OT_view_select",
+      "VIEW3D_OT_add",
+      "WM_MT_button_context_menu",
+  };
+  for (int i = 0; i < ARRAY_SIZE(mode_icons); i++) {
+    TouchButton btn;
+    BLI_rcti_init(&btn.rect, gx, gx + bs, group_y, group_y + group_h);
+    btn.icon = mode_icons[i];
+    btn.opname = mode_ops[i];
+    g_buttons.append(btn);
+    gx += bs + gap;
+  }
+
+  /* Group 2: Transform - Orientation, Pivot, Snap, Proportional Editing. */
+  gx += gap;
+  static const int xf_icons[] = {ICON_ORIENTATION_LOCAL, ICON_PIE_PIVOT_CENTER, ICON_SNAP_ON,
+                                 ICON_PROP_ON};
+  static const char *xf_ops[] = {
+      "VIEW3D_OT_snap",
+      "VIEW3D_OT_snap",
+      "VIEW3D_OT_snap",
+      "VIEW3D_OT_proportional_edit",
+  };
+  for (int i = 0; i < ARRAY_SIZE(xf_icons); i++) {
+    TouchButton btn;
+    BLI_rcti_init(&btn.rect, gx, gx + bs, group_y, group_y + group_h);
+    btn.icon = xf_icons[i];
+    btn.opname = xf_ops[i];
+    g_buttons.append(btn);
+    gx += bs + gap;
+  }
+
+  /* Group 3: View - Visibility, Gizmos, Overlays, X-Ray, Shading. */
+  gx += gap;
+  static const int view_icons[] = {ICON_HIDE_OFF, ICON_GIZMO, ICON_OVERLAY, ICON_XRAY,
+                                   ICON_RENDER_STILL};
+  static const char *view_ops[] = {
+      "WM_MT_button_context_menu",
+      "VIEW3D_OT_view_show_gizmo",
+      "WM_MT_button_context_menu",
+      "VIEW3D_OT_view_xray",
+      "VIEW3D_OT_view_shading",
+  };
+  for (int i = 0; i < ARRAY_SIZE(view_icons); i++) {
+    TouchButton btn;
+    BLI_rcti_init(&btn.rect, gx, gx + bs, group_y, group_y + group_h);
+    btn.icon = view_icons[i];
+    btn.opname = view_ops[i];
+    g_buttons.append(btn);
+    gx += bs + gap;
   }
 }
 
