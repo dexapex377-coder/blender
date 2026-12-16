@@ -15,6 +15,8 @@
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 
+#include "wm_touch_ui.hh"
+
 #include "BKE_context.hh"
 #include "BKE_global.hh"
 #include "BKE_main.hh"
