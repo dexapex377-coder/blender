@@ -33,6 +33,9 @@ void touch_ui_draw(bContext *C, wmWindow *win);
  * Returns true if a button was hit and handled. */
 bool touch_ui_click(bContext *C, const int xy[2]);
 
+/** Invoke a Blender operator by idname in the given context. */
+void touch_invoke_operator(bContext *C, const char *opname);
+
 /** Draw the Puck (Shift/Ctrl/Alt + Quick Menu + stick + L1/L2). */
 void touch_puck_draw(bContext *C, wmWindow *win);
 

@@ -26,6 +26,7 @@
 #include "BLI_math_color_c.hh"
 #include "BLI_rect.hh"
 #include "BLI_string.hh"
+#include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
 
@@ -95,7 +96,7 @@ static constexpr int btn_gap = 6;
 static void touch_draw_glass_button(const rcti &rect, const bool active)
 {
   rctf frect;
-  BLI_rcti_rctf_copy(&frect, &rect);
+  BLI_rctf_rcti_copy(&frect, &rect);
 
   const float radius = float(BLI_rcti_size_x(&rect)) * 0.5f;
 
@@ -224,12 +225,12 @@ static void touch_ui_layout(wmWindow *win)
   int gx = 8;
   TouchButton mode_btn;
   BLI_rcti_init(&mode_btn.rect, gx, gx + bs, group_y, group_y + group_h);
-  mode_btn.icon = ICON_OBJECT_MODE;
+  mode_btn.icon = ICON_OBJECT_ORIGIN;
   mode_btn.opname = "WM_MT_button_context_menu";
   g_buttons.append(mode_btn);
   gx += bs + gap;
 
-  static const int mode_icons[] = {ICON_VIEW_SELECT, ICON_ADD, ICON_OBJECT_ORIGIN};
+  static const int mode_icons[] = {ICON_VIEW3D, ICON_ADD, ICON_OBJECT_ORIGIN};
   static const char *mode_ops[] = {
       "VIEW3D_OT_view_select",
       "VIEW3D_OT_add",
@@ -246,7 +247,7 @@ static void touch_ui_layout(wmWindow *win)
 
   /* Group 2: Transform - Orientation, Pivot, Snap, Proportional Editing. */
   gx += gap;
-  static const int xf_icons[] = {ICON_ORIENTATION_LOCAL, ICON_PIE_PIVOT_CENTER, ICON_SNAP_ON,
+  static const int xf_icons[] = {ICON_ORIENTATION_PARENT, ICON_PIVOT_MEDIAN, ICON_SNAP_ON,
                                  ICON_PROP_ON};
   static const char *xf_ops[] = {
       "VIEW3D_OT_snap",
@@ -303,7 +304,7 @@ static int touch_ui_hit_test(const int xy[2])
  * \{ */
 
 /** Invoke a Blender operator by idname in the given context. */
-static void touch_invoke_operator(bContext *C, const char *opname)
+void touch_invoke_operator(bContext *C, const char *opname)
 {
   if (opname == nullptr || opname[0] == '\0') {
     return;
@@ -317,7 +318,8 @@ static void touch_invoke_operator(bContext *C, const char *opname)
   STRNCPY_UTF8(op->idname, ot->idname);
   op->ptr = MEM_new<PointerRNA>("wmOperatorPtrRNA");
   op->properties = bke::idprop::create_group("wmOperatorProperties").release();
-  *op->ptr = RNA_pointer_create_discrete(&G_MAIN->id, ot->srna, op->properties);
+  wmWindowManager *wm = G_MAIN->wm.first();
+  *op->ptr = RNA_pointer_create_discrete(&wm->id, ot->srna, op->properties);
   WM_operator_call(C, op);
   WM_operator_free(op);
 }

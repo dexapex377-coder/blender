@@ -24,6 +24,7 @@
 #include "BLI_math_color_c.hh"
 #include "BLI_rect.hh"
 #include "BLI_math_vector.hh"
+#include "BLI_string.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
 
@@ -81,10 +82,10 @@ static constexpr int key_offsets[4][2] = {
 
 /** Puck key icons. */
 static constexpr int key_icons[4] = {
-    ICON_EVT_SHIFT,     /* Shift */
-    ICON_EVT_CTRL,      /* Ctrl */
-    ICON_EVT_ALT,       /* Alt */
-    ICON_PLAY,          /* Quick Menu */
+    ICON_EVENT_SHIFT,     /* Shift */
+    ICON_EVENT_CTRL,      /* Ctrl */
+    ICON_EVENT_ALT,       /* Alt */
+    ICON_PLAY,            /* Quick Menu */
 };
 
 /** Puck key operator names. */
@@ -113,8 +114,8 @@ static constexpr const char *key_names[4] = {
 static void touch_puck_draw_base(wmWindow *win)
 {
   rctf frect;
-  BLI_rcti_init(&frect, puck_center[0] - puck_radius, puck_center[0] + puck_radius,
-                puck_center[1] + puck_radius, puck_center[1] - puck_radius);
+  BLI_rctf_init(&frect, float(puck_center[0] - puck_radius), float(puck_center[0] + puck_radius),
+                float(puck_center[1] + puck_radius), float(puck_center[1] - puck_radius));
 
   const float radius = float(puck_radius);
   const float fill[4] = {0.15f, 0.15f, 0.17f, 0.75f};
@@ -132,7 +133,7 @@ static void touch_puck_draw_key(int key_idx, bool active)
   const int kr = puck_radius / 3;
 
   rctf frect;
-  BLI_rcti_init(&frect, kx - kr, kx + kr, ky + kr, ky - kr);
+  BLI_rctf_init(&frect, float(kx - kr), float(kx + kr), float(ky + kr), float(ky - kr));
 
   const float radius = float(kr);
   const float fill[4] = {active ? 0.45f : 0.25f, active ? 0.65f : 0.25f,
@@ -154,8 +155,8 @@ static void touch_puck_draw_handle()
 {
   const int hr = puck_radius / 4;
   rctf frect;
-  BLI_rcti_init(&frect, puck_center[0] - hr, puck_center[0] + hr,
-                puck_center[1] + hr, puck_center[1] - hr);
+  BLI_rctf_init(&frect, float(puck_center[0] - hr), float(puck_center[0] + hr),
+                float(puck_center[1] + hr), float(puck_center[1] - hr));
 
   const float radius = float(hr);
   const float fill[4] = {1.0f, 1.0f, 1.0f, 0.85f};
