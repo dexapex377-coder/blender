@@ -41,6 +41,7 @@
 #include "ED_ime.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
+#include "ED_sharit_frame.hh"
 #include "ED_space_api.hh"
 #include "ED_time_scrub_ui.hh"
 #include "ED_userpref.hh"
@@ -1710,6 +1711,15 @@ static void region_rect_recursive(
     return;
   }
 
+  /* Touch UI frame: for the main 3D view's first region, adjust overlap_remainder
+   * to keep overlays inside the native chrome. */
+  if (region == area->regionbase.first() &&
+      area->spacetype == SPACE_VIEW3D &&
+      blender::ed::touch::frame_active())
+  {
+    blender::ed::touch::frame_overlap_rect(area, overlap_remainder);
+  }
+
   int prev_winx = region->winx;
   int prev_winy = region->winy;
 
@@ -2116,6 +2126,12 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
   area->totrct.xmax = area->v4->vec.x;
   area->totrct.ymin = area->v1->vec.y;
   area->totrct.ymax = area->v2->vec.y;
+
+  /* Touch UI frame: let the frame override the area's run-time rectangle. */
+  if (blender::ed::touch::frame_active()) {
+    blender::ed::touch::frame_area_rect(screen, area, window_rect);
+    return;
+  }
 
   /* Scale down totrct by the border size on all sides not at window edges. */
   if (!ED_area_is_global(area) && screen->state != SCREENFULL && !(screen->temp) &&

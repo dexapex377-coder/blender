@@ -877,6 +877,52 @@ struct XrNavigation {
   char _pad0[2] = {};
 };
 
+/** #UserDef_InterfaceStyle.style */
+enum eUserDef_InterfaceStyle : char {
+  /** Blender's standard interface. */
+  USER_INTERFACE_STYLE_CLASSIC = 0,
+  /** Reserved for the Blender Touch interface. */
+  USER_INTERFACE_STYLE_TOUCH = 1,
+  /** Native iPadOS controls over the 3D Viewport (iOS). */
+  USER_INTERFACE_STYLE_NATIVE_IOS = 2,
+};
+
+/** #UserDef_InterfaceStyle.flag */
+enum eUserDef_InterfaceStyle_Flag : char {
+  /** Touch: the puck (Shift, Alt, Ctrl and the Quick Menu, lower left) hidden by choice. Zero,
+   * the default, shows it. */
+  USER_INTERFACE_STYLE_HIDE_PUCK = (1 << 0),
+  /** Touch's Undo and Redo arrows (lower left) hidden by choice: the two- and
+   * three-finger taps still undo and redo. Zero, the default, shows them. */
+  USER_INTERFACE_STYLE_HIDE_UNDO_REDO = (1 << 1),
+  /** The puck and the arrows hidden once, by the factory preferences and, for
+   * preferences saved by an earlier build, once by `blo_do_versions_userdef`;
+   * this marks it done, so the person's own choice is never touched again. */
+  USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET = (1 << 2),
+  /** The puck shown once for preferences that took the hidden default above
+   * (by `blo_do_versions_userdef`); this marks it done, so the person's own
+   * choice stays. */
+  USER_INTERFACE_STYLE_PUCK_SHOWN_SET = (1 << 3),
+};
+
+/** #UserDef_InterfaceStyle.work_with: what one finger does on content.
+ * Touch mode or Pencil mode. */
+enum eUserDef_WorkWith : char {
+  /** Touch mode, the default: one finger works, as Blender's left button. */
+  USER_WORK_WITH_FINGERS = 0,
+  /** Pencil mode: the stylus works and one finger turns the view. */
+  USER_WORK_WITH_PENCIL = 2,
+};
+
+/** Which interface the app shows. */
+struct UserDef_InterfaceStyle {
+  eUserDef_InterfaceStyle style = USER_INTERFACE_STYLE_CLASSIC;
+  char flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO | USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
+              USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
+  char work_with = USER_WORK_WITH_FINGERS;
+  char _pad0[5] = {};
+};
+
 struct UserDef_Runtime {
   /** Mark as changed so the preferences are saved on exit. */
   char is_dirty = 0;
@@ -1401,6 +1447,9 @@ struct UserDef {
 
   struct WalkNavigation walk_navigation;
   struct XrNavigation xr_navigation;
+
+  /** Which interface the app shows. */
+  UserDef_InterfaceStyle interface_style;
 
   /** The UI for the user preferences. */
   UserDef_SpaceData space_data;

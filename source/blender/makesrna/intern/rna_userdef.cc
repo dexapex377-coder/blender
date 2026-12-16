@@ -5148,6 +5148,67 @@ static void rna_def_userdef_xr_navigation(BlenderRNA *brna)
   RNA_def_property_ui_text(prop, "Invert Rotation", "Reverses the direction of rotation input");
 }
 
+static void rna_def_userdef_interface_style(BlenderRNA *brna)
+{
+  static const EnumPropertyItem interface_style_items[] = {
+      {USER_INTERFACE_STYLE_CLASSIC,
+       "CLASSIC",
+       0,
+       "Classic Desktop",
+       "Blender's standard interface for mouse and keyboard"},
+      {USER_INTERFACE_STYLE_TOUCH,
+       "TOUCH",
+       0,
+       "Touch",
+       "Touch-optimized interface with floating controls, dock and drawer"},
+      {USER_INTERFACE_STYLE_NATIVE_IOS,
+       "NATIVE_IOS",
+       0,
+       "Native iOS",
+       "Native iPadOS controls over the 3D Viewport (iOS only)"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+
+  StructRNA *srna;
+  PropertyRNA *prop;
+
+  srna = RNA_def_struct(brna, "InterfaceStyle", nullptr);
+  RNA_def_struct_sdna(srna, "UserDef_InterfaceStyle");
+  RNA_def_struct_ui_text(srna, "Interface Style", "User interface style settings");
+
+  prop = RNA_def_property(srna, "style", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "style");
+  RNA_def_property_enum_items(prop, interface_style_items);
+  RNA_def_property_ui_text(prop, "Interface Style", "User interface style");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "hide_puck", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", USER_INTERFACE_STYLE_HIDE_PUCK);
+  RNA_def_property_ui_text(prop, "Hide Puck", "Hide the puck (Shift, Alt, Ctrl and Quick Menu)");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "hide_undo_redo", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", USER_INTERFACE_STYLE_HIDE_UNDO_REDO);
+  RNA_def_property_ui_text(prop, "Hide Undo/Redo", "Hide the Undo and Redo arrows");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  static const EnumPropertyItem work_with_items[] = {
+      {USER_WORK_WITH_FINGERS, "FINGERS", 0, "Touch", "One finger works, two fingers pan and zoom"},
+      {USER_WORK_WITH_PENCIL,
+       "PENCIL",
+       0,
+       "Pencil",
+       "Stylus works, one finger turns the view"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+
+  prop = RNA_def_property(srna, "work_with", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "work_with");
+  RNA_def_property_enum_items(prop, work_with_items);
+  RNA_def_property_ui_text(prop, "Work With", "What one finger does on content");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+}
+
 static void rna_def_userdef_view(BlenderRNA *brna)
 {
   static const EnumPropertyItem timecode_styles[] = {
@@ -7003,6 +7064,12 @@ static void rna_def_userdef_input(BlenderRNA *brna)
   RNA_def_property_struct_type(prop, "XrNavigation");
   RNA_def_property_ui_text(prop, "XR Navigation", "Settings for navigation in XR");
 
+  prop = RNA_def_property(srna, "interface_style", PROP_POINTER, PROP_NONE);
+  RNA_def_property_pointer_sdna(prop, nullptr, "interface_style");
+  RNA_def_property_flag(prop, PROP_NEVER_NULL);
+  RNA_def_property_struct_type(prop, "InterfaceStyle");
+  RNA_def_property_ui_text(prop, "Interface Style", "User interface style settings");
+
 #  ifdef WITH_INPUT_NDOF
   /* 3D mouse settings */
   /* global options */
@@ -8196,6 +8263,7 @@ void RNA_def_userdef(BlenderRNA *brna)
   rna_def_userdef_solidlight(brna);
   rna_def_userdef_walk_navigation(brna);
   rna_def_userdef_xr_navigation(brna);
+  rna_def_userdef_interface_style(brna);
 
   srna = RNA_def_struct(brna, "Preferences", nullptr);
   RNA_def_struct_sdna(srna, "UserDef");

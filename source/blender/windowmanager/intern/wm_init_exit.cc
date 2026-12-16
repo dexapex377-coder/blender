@@ -100,6 +100,7 @@
 #include "ED_node.hh"
 #include "ED_render.hh"
 #include "ED_screen.hh"
+#include "ED_sharit_frame.hh"
 #include "ED_space_api.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
@@ -344,6 +345,9 @@ void WM_init(bContext *C, int argc, const char **argv)
     WM_ndof_deadzone_set(U.ndof_deadzone);
 #endif
     WM_init_gpu_offscreen();
+
+    /* Touch UI frame: register frame callbacks once the window exists. */
+    blender::ed::touch::frame_register();
 
     if (!WM_platform_support_perform_checks()) {
       WM_exit(C, -1);

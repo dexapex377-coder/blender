@@ -8,6 +8,7 @@
 
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
+#include "ED_sharit_frame.hh"
 
 #include "GPU_batch_presets.hh"
 #include "GPU_immediate.hh"
@@ -221,6 +222,11 @@ void ED_screen_draw_edges(wmWindow *win)
 
   GPU_blend(GPU_BLEND_NONE);
   GPU_scissor_test(false);
+
+  /* Touch UI frame: draw gaps (border color) outside shown editors. */
+  if (blender::ed::touch::frame_active()) {
+    blender::ed::touch::frame_draw_gaps(win);
+  }
 }
 
 void screen_draw_move_highlight(const wmWindow *win,
