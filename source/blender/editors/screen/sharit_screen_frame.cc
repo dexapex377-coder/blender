@@ -22,6 +22,7 @@
 
 #include "GPU_immediate.hh"
 #include "GPU_shader.hh"
+#include "GPU_state.hh"
 
 #include "UI_resources.hh"
 
@@ -1513,7 +1514,7 @@ void frame_visible_rect(const ARegion *region, rcti *rect)
   if (!screen) {
     return;
   }
-  const ScrArea *area = BKE_area_find_area_xy(screen, SPACE_TYPE_ANY,
+  const ScrArea *area = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY,
                                               int2{rect->xmin, rect->ymin});
   if (area && frame_main_area(screen) == area && area->spacetype == SPACE_VIEW3D) {
     /* Keep inside the native chrome. */
@@ -1542,9 +1543,13 @@ void frame_draw_gaps(wmWindow *win)
    * before (the wider 3D view's gizmo) stays on screen. */
   rcti window_rect;
   WM_window_rect_calc(win, &window_rect);
+
+  uint pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
   GPU_blend(GPU_BLEND_NONE);
   float col[4];
   ui::theme::get_color_4fv(TH_EDITOR_BORDER, col);
+  immUniformColor4fv(col);
   for (ScrArea &area : screen->areabase) {
     if (frame_area_hidden(&area)) {
       continue;
@@ -1553,27 +1558,21 @@ void frame_draw_gaps(wmWindow *win)
     rcti gap = area.totrct;
     if (gap.xmin > window_rect.xmin) {
       rcti left = {window_rect.xmin, gap.xmin - 1, gap.ymin, gap.ymax};
-      immRectf(left.xmin, left.ymin, left.xmax, left.ymax, col);
+      immRectf(pos, left.xmin, left.ymin, left.xmax, left.ymax);
     }
     if (gap.xmax < window_rect.xmax) {
       rcti right = {gap.xmax + 1, window_rect.xmax, gap.ymin, gap.ymax};
-      immRectf(right.xmin, right.ymin, right.xmax, right.ymax, col);
+      immRectf(pos, right.xmin, right.ymin, right.xmax, right.ymax);
     }
     if (gap.ymin > window_rect.ymin) {
       rcti bottom = {gap.xmin, gap.xmax, window_rect.ymin, gap.ymin - 1};
-      immRectf(bottom.xmin, bottom.ymin, bottom.xmax, bottom.ymax, col);
+      immRectf(pos, bottom.xmin, bottom.ymin, bottom.xmax, bottom.ymax);
     }
     if (gap.ymax < window_rect.ymax) {
       rcti top = {gap.xmin, gap.xmax, gap.ymax + 1, window_rect.ymax};
-      immRectf(top.xmin, top.ymin, top.xmax, top.ymax, col);
+      immRectf(pos, top.xmin, top.ymin, top.xmax, top.ymax);
     }
   }
-}
-
-void frame_register()
-{
-  /* Hook into Blender's screen area frame hidden callback. */
-  BKE_screen_area_frame_hidden_cb = frame_region_hidden;
 }
 
 bool fileselect_native(bContext *C, wmOperator *op)

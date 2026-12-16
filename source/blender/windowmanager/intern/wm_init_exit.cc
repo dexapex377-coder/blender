@@ -348,7 +348,6 @@ void WM_init(bContext *C, int argc, const char **argv)
     WM_init_gpu_offscreen();
 
     /* Touch UI frame: register frame callbacks once the window exists. */
-    blender::ed::touch::frame_register();
 
     if (!WM_platform_support_perform_checks()) {
       WM_exit(C, -1);
