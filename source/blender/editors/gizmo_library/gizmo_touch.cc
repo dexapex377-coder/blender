@@ -15,12 +15,14 @@
 
 #include "BKE_context.hh"
 
+#include "DNA_userdef_types.h"
+
 namespace blender {
 
 float WM_gizmo_select_bias_touch(const bContext *C, bool select)
 {
 #ifdef __ANDROID__
-  if (select) {
+  if (select && U.touch_ui_gizmo_touch) {
     wmWindow *win = CTX_wm_window(C);
     if (win && WM_window_is_touch_interaction(win)) {
       /* Use touch target size for easier selection with finger. */

@@ -1114,6 +1114,17 @@ void wm_gizmomap_modal_set(
       }
     }
 
+    /* Android touch: transform hold - call hold_func on long press (right-click from touch). */
+    if (gz->hold_func && event->val == KM_PRESS && event->type == RIGHTMOUSE &&
+        (event->flag & WM_EVENT_TOUCH) && !(event->flag & WM_EVENT_TOUCH_NAVIGATION))
+    {
+      const wmOperatorStatus retval = gz->hold_func(C, gz, event);
+      OPERATOR_RETVAL_CHECK(retval);
+      if ((retval & OPERATOR_RUNNING_MODAL) == 0) {
+        return;
+      }
+    }
+
     if (gzmap->gzmap_context.modal != gz) {
       do_refresh = true;
     }

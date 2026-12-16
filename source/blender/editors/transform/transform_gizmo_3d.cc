@@ -1655,6 +1655,12 @@ static wmOperatorStatus gizmo_transform_hold_func(bContext *C,
                                                   const wmEvent *event)
 {
   (void)event; /* Unused. */
+
+  /* Android touch: check user preference for transform hold. */
+  if (!U.touch_ui_transform_hold) {
+    return OPERATOR_CANCELLED;
+  }
+
   bToolRef *tref = WM_toolsystem_ref_from_context(C);
   if (!tref) {
     return OPERATOR_CANCELLED;

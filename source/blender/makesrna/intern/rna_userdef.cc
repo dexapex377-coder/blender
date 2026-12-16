@@ -5615,6 +5615,37 @@ static void rna_def_userdef_view(BlenderRNA *brna)
   RNA_def_property_ui_text(prop, "Navigate Gizmo Size", "The Navigate Gizmo size");
   RNA_def_property_update(prop, 0, "rna_userdef_gizmo_update");
 
+  /* Android Touch UI */
+  prop = RNA_def_property(srna, "touch_ui_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_enabled");
+  RNA_def_property_ui_text(prop, "Touch UI", "Enable touch UI adaptations for mobile devices");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "touch_ui_hit_slop", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_hit_slop");
+  RNA_def_property_ui_text(prop, "Hit Slop", "Expand button touch targets for easier finger interaction");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "touch_ui_gizmo_touch", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_gizmo_touch");
+  RNA_def_property_ui_text(prop, "Gizmo Touch", "Increase gizmo selection area for finger touch");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "touch_ui_double_tap", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_double_tap");
+  RNA_def_property_ui_text(prop, "Double Tap", "Double tap to frame all in editors");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "touch_ui_nav_hold", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_nav_hold");
+  RNA_def_property_ui_text(prop, "Navigation Hold", "Stabilize navigation gestures using initial touch position");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
+  prop = RNA_def_property(srna, "touch_ui_transform_hold", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_transform_hold");
+  RNA_def_property_ui_text(prop, "Transform Hold", "Long press on gizmo to start transform operation");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
   /* Lookdev */
   prop = RNA_def_property(srna, "lookdev_sphere_size", PROP_INT, PROP_PIXEL);
   RNA_def_property_int_sdna(prop, nullptr, "lookdev_sphere_size");

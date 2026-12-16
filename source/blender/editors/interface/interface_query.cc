@@ -355,6 +355,11 @@ static Button *button_find_touch_slop(const ARegion *region,
                                       const ButtonFindPollFn find_poll,
                                       const void *find_custom_data)
 {
+  /* Check user preference for hit slop. */
+  if (!U.touch_ui_hit_slop) {
+    return nullptr;
+  }
+
   /* Get active window from window manager (similar to iOS implementation). */
   wmWindow *win = nullptr;
   if (wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr) {

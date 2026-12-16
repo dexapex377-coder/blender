@@ -62,7 +62,7 @@ wmGesture *WM_gesture_new(wmWindow *window, const ARegion *region, const wmEvent
   gesture->nav_hold_init_pos = float2(0.0f, 0.0f);
   gesture->nav_hold_threshold_px = 0;
 #ifdef __ANDROID__
-  if (event->flag & WM_EVENT_TOUCH_NAVIGATION) {
+  if (U.touch_ui_nav_hold && (event->flag & WM_EVENT_TOUCH_NAVIGATION)) {
     /* Only activate for finger touch (not stylus/mouse). */
     if (event->flag & WM_EVENT_TOUCH) {
       gesture->nav_hold_active = true;

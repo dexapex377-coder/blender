@@ -1225,6 +1225,20 @@ struct UserDef {
   char gizmo_size = 75;
   /** Navigate gizmo size. */
   char gizmo_size_navigate_v3d = 80;
+
+  /** Android touch: enable touch UI adaptations. */
+  bool touch_ui_enabled = true;
+  /** Android touch: enable hit slop (expanded button targets). */
+  bool touch_ui_hit_slop = true;
+  /** Android touch: enable gizmo touch adaptations. */
+  bool touch_ui_gizmo_touch = true;
+  /** Android touch: enable double tap to frame all. */
+  bool touch_ui_double_tap = true;
+  /** Android touch: enable navigation hold stabilization. */
+  bool touch_ui_nav_hold = true;
+  /** Android touch: enable transform hold on gizmo long press. */
+  bool touch_ui_transform_hold = true;
+
   char _pad3[5] = {};
   short edit_studio_light = 0;
   short lookdev_sphere_size = 150;

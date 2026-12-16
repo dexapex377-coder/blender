@@ -304,10 +304,12 @@ static int gizmo_arrow_test_select(bContext *C, wmGizmo *gz, const int mval[2])
 
 #ifdef __ANDROID__
   /* Android touch: increase selection threshold for finger touch interactions. */
-  wmWindow *win = CTX_wm_window(C);
-  if (win && WM_window_is_touch_interaction(win)) {
-    const float touch_target_px = WM_window_touch_target_px(win);
-    select_threshold_base = std::max(select_threshold_base, touch_target_px * 0.5f);
+  if (U.touch_ui_gizmo_touch) {
+    wmWindow *win = CTX_wm_window(C);
+    if (win && WM_window_is_touch_interaction(win)) {
+      const float touch_target_px = WM_window_touch_target_px(win);
+      select_threshold_base = std::max(select_threshold_base, touch_target_px * 0.5f);
+    }
   }
 #endif
 
