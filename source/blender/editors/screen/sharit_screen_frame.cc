@@ -14,6 +14,9 @@
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 
+#include <cstdio>
+#include <sys/stat.h>
+
 #include "BLI_listbase_iterator.hh"
 #include "BLI_listbase.hh"
 #include "BLI_rect.hh"
@@ -171,7 +174,39 @@ void frame_set_pixels_per_point(const float scale)
 
 bool frame_active()
 {
-  return U.interface_style.style == USER_INTERFACE_STYLE_TOUCH;
+  static int cached_style = -1;
+  static double cached_mtime = 0.0;
+
+  const char *home = getenv("HOME");
+  if (!home) {
+    return false;
+  }
+
+  char path[1024];
+  snprintf(path, sizeof(path), "%s/.blender_interface_style", home);
+
+  struct stat st;
+  if (stat(path, &st) != 0) {
+    cached_style = 0;
+    cached_mtime = 0.0;
+    return false;
+  }
+
+  if (st.st_mtime != cached_mtime) {
+    cached_mtime = st.st_mtime;
+    FILE *f = fopen(path, "r");
+    if (f) {
+      char buf[64];
+      if (fgets(buf, sizeof(buf), f)) {
+        cached_style = (strncmp(buf, "TOUCH", 5) == 0) ? 1 : 0;
+      }
+      fclose(f);
+    } else {
+      cached_style = 0;
+    }
+  }
+
+  return cached_style == 1;
 }
 
 static int vert_area(const ScrArea &area)
