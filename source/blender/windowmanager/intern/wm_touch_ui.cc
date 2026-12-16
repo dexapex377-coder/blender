@@ -87,7 +87,7 @@ static Vector<TouchButton> g_buttons;
 static void touch_draw_glass_button(const rcti &rect, const bool active)
 {
   rctf frect;
-  BLI_rcti_rctf_copy(&frect, &rect);
+  BLI_rctf_rcti_copy(&frect, &rect);
 
   const float radius = float(BLI_rcti_size_x(&rect)) * 0.5f;
 
@@ -121,8 +121,10 @@ static void touch_draw_icon_button(const TouchButton &btn)
 /** Draw the top bar background (glass, full width). */
 static void touch_draw_top_bar(wmWindow *win)
 {
-  int win_w, win_h;
-  WM_window_viewport_get(win, &win_w, &win_h);
+  rcti win_rect;
+  WM_window_rect_calc(win, &win_rect);
+  const int win_w = BLI_rcti_size_x(&win_rect);
+  const int win_h = BLI_rcti_size_y(&win_rect);
 
   rctf bar_rect;
   BLI_rctf_init(&bar_rect, 0, float(win_w), float(top_bar_height), 0.0f);
@@ -153,7 +155,12 @@ static void touch_ui_layout(wmWindow *win)
   g_buttons.clear();
 
   int win_w, win_h;
-  WM_window_viewport_get(win, &win_w, &win_h);
+  {
+    rcti win_rect;
+    WM_window_rect_calc(win, &win_rect);
+    win_w = BLI_rcti_size_x(&win_rect);
+    win_h = BLI_rcti_size_y(&win_rect);
+  }
 
   const int btn_sz = top_button_size;
   const int gap = top_button_gap;
