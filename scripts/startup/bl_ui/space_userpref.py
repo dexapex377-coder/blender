@@ -214,6 +214,40 @@ class CenterAlignMixIn:
 # -----------------------------------------------------------------------------
 # Interface Panels
 
+import bpy
+from bpy.props import EnumProperty, BoolProperty
+
+def _interface_style_update(self, context):
+    import os
+    style_file = os.path.expanduser("~/.blender_interface_style")
+    try:
+        with open(style_file, "w") as f:
+            f.write(self.interface_style)
+    except Exception:
+        pass
+
+bpy.types.UserPreferencesView.interface_style = EnumProperty(
+    name="Interface Style",
+    items=[
+        ('CLASSIC', "Classic Desktop", "Blender's standard interface for mouse and keyboard"),
+        ('TOUCH', "Touch", "Touch-optimized interface with floating controls, dock and drawer"),
+        ('NATIVE_IOS', "Native iOS", "Native iPadOS controls over the 3D Viewport (iOS only)"),
+    ],
+    default='CLASSIC',
+    update=_interface_style_update,
+)
+
+bpy.types.UserPreferencesView.interface_style_hide_puck = BoolProperty(
+    name="Hide Puck",
+    default=False,
+)
+
+bpy.types.UserPreferencesView.interface_style_hide_undo_redo = BoolProperty(
+    name="Hide Undo/Redo Arrows",
+    default=False,
+)
+
+
 class InterfacePanel:
     bl_space_type = 'PREFERENCES'
     bl_region_type = 'WINDOW'
@@ -251,11 +285,11 @@ class USERPREF_PT_interface_display(InterfacePanel, CenterAlignMixIn, Panel):
         col.separator()
 
         col = layout.column(heading="Interface Style", align=True)
-        col.prop(view.interface_style, "style", text="")
+        col.prop(view, "interface_style", text="")
         sub = col.column()
-        sub.active = view.interface_style.style == 'TOUCH'
-        sub.prop(view.interface_style, "hide_puck", text="Hide Puck (Shift/Ctrl/Alt + Quick Menu)")
-        sub.prop(view.interface_style, "hide_undo_redo", text="Hide Undo/Redo Arrows")
+        sub.active = view.interface_style == 'TOUCH'
+        sub.prop(view, "interface_style_hide_puck", text="Hide Puck (Shift/Ctrl/Alt + Quick Menu)")
+        sub.prop(view, "interface_style_hide_undo_redo", text="Hide Undo/Redo Arrows")
 
 
 class USERPREF_PT_interface_text(InterfacePanel, CenterAlignMixIn, Panel):
