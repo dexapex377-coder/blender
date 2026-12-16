@@ -45,6 +45,8 @@
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 
+#include "wm_touch_ui.hh"
+
 #include "GPU_batch_presets.hh"
 #include "GPU_capabilities.hh"
 #include "GPU_context.hh"
@@ -1256,6 +1258,9 @@ static void wm_draw_window_onscreen(bContext *C, wmWindow *win, int view)
   }
 
   wm_modifier_wheel_draw(win);
+
+  /* Touch UI: top bar + floating header groups over the main 3D view. */
+  blender::wm::touch::touch_ui_draw(C, win);
 
   if (wm_software_cursor_needed()) {
     GrabState grab_state;
