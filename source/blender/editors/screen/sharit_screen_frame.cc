@@ -22,6 +22,7 @@
 
 #include "GPU_immediate.hh"
 #include "GPU_shader.hh"
+#include "GPU_state.hh"
 
 #include "UI_resources.hh"
 
@@ -267,93 +268,6 @@ ScrArea *frame_default_main_area(const bScreen *screen)
 ScrArea *frame_main_area(const bScreen *screen)
 {
   return screen_roles(screen, true).main;
-}
-
-enum class Role { Main, DockOutliner, DockProperties, Drawer, Hidden, Keep };
-
-bool frame_status_bar_hidden()
-{
-  return frame_active();
-}
-
-static Role area_role(const bScreen *screen, const ScrArea *area)
-{
-  if (ED_area_is_global(area)) {
-    if (area->spacetype == SPACE_STATUSBAR) {
-      return frame_status_bar_hidden() ? Role::Hidden : Role::Keep;
-    }
-    return area->spacetype == SPACE_TOPBAR ? Role::Hidden : Role::Keep;
-  }
-  const ScreenRoles roles = screen_roles(screen, true);
-  if (area == roles.main) {
-    return Role::Main;
-  }
-  if (area == roles.outliner) {
-    return Role::DockOutliner;
-  }
-  if (area == roles.properties) {
-    return Role::DockProperties;
-  }
-  return area == roles.drawer ? Role::Drawer : Role::Hidden;
-}
-
-static const wmWindow *window_of(const bScreen *screen)
-{
-  wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
-  if (wm == nullptr) {
-    return nullptr;
-  }
-  for (wmWindow &win : wm->windows) {
-    if (WM_window_get_active_screen(&win) == screen) {
-      return &win;
-    }
-  }
-  return nullptr;
-}
-
-static void set_rect(ScrArea *area, const rcti &rect)
-{
-  area->totrct = rect;
-  area->winx = BLI_rcti_size_x(&rect) + 1;
-  area->winy = BLI_rcti_size_y(&rect) + 1;
-}
-
-static rcti hidden_rect()
-{
-  rcti r;
-  BLI_rcti_init(&r, -8192, -8192, -8192, -8192);
-  return r;
-}
-
-static bool screen_has_drawer(const bScreen *screen)
-{
-  for (ScrArea &a : const_cast<bScreen *>(screen)->areabase) {
-    if (area_role(screen, &a) == Role::Drawer) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static bool is_main_window(const wmWindow *win)
-{
-  wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
-  return win != nullptr && wm != nullptr && win == wm->windows.first();
-}
-
-static AssetShelf *main_view_shelf(const bScreen *screen)
-{
-  if (!frame_active() || screen == nullptr || !is_main_window(window_of(screen))) {
-    return nullptr;
-  }
-  ScrArea *area = frame_main_area(screen);
-  return (area && area->spacetype == SPACE_VIEW3D) ? asset::shelf::active_shelf_from_area(area) :
-                                                      nullptr;
-}
-
-static int shelf_rows(const AssetShelf *shelf)
-{
-  return std::clamp(int(shelf->preferred_row_count), 1, 12);
 }
 
 enum class Role { Main, DockOutliner, DockProperties, Drawer, Hidden, Keep };
@@ -1275,7 +1189,7 @@ void frame_visible_rect(const ARegion *region, rcti *rect)
   if (!screen) {
     return;
   }
-  const ScrArea *area = BKE_area_find_area_xy(screen, SPACE_TYPE_ANY,
+  const ScrArea *area = BKE_screen_find_area_xy(screen, SPACE_TYPE_ANY,
                                               int2{rect->xmin, rect->ymin});
   if (area && frame_main_area(screen) == area && area->spacetype == SPACE_VIEW3D) {
     const float s = g_pixels_per_point;
