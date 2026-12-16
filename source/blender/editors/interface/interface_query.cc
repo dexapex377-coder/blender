@@ -30,12 +30,6 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
-#include "ED_screen.hh"
-
-#include "BKE_global.hh"
-#include "BKE_main.hh"
-#include "BKE_wm_runtime.hh"
-
 namespace blender::ui {
 
 /* -------------------------------------------------------------------- */
@@ -342,106 +336,6 @@ static Button *but_find(const ARegion *region,
   return nullptr;
 }
 
-#ifdef __ANDROID__
-/**
- * Android touch: find button with hit slop (expanded touch target).
- * When no exact button hit, find the nearest button whose grown hit area contains the point.
- * The hit area grows up to half the touch target size on each side (max 12 dp each side).
- * Only activates for finger touch interactions (not stylus/mouse).
- */
-static Button *button_find_touch_slop(const ARegion *region,
-                                      const int xy[2],
-                                      const bool labeledit,
-                                      const ButtonFindPollFn find_poll,
-                                      const void *find_custom_data)
-{
-  /* Check user preference for hit slop. */
-  if (!U.touch_ui_enabled || !U.touch_ui_hit_slop) {
-    return nullptr;
-  }
-
-  /* Get active window from window manager (similar to iOS implementation). */
-  wmWindow *win = nullptr;
-  if (wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr) {
-    if (wm->runtime) {
-      win = wm->runtime->winactive;
-    }
-  }
-  if (!win || !WM_window_is_touch_interaction(win)) {
-    return nullptr;
-  }
-
-  /* Skip if on an editor edge (finger drag would move the edge). */
-  bScreen *screen = WM_window_get_active_screen(win);
-  if (ED_screen_finger_edge(win, screen, xy[0], xy[1], 0)) {
-    return nullptr;
-  }
-
-  const float target_px = WM_window_touch_target_px(win);
-  const float max_pad_px = target_px * (12.0f / 48.0f);  /* 12 dp max padding each side */
-  Button *best = nullptr;
-  float best_dist = FLT_MAX;
-
-  for (Block &block : region->runtime->uiblocks) {
-    float mx = xy[0], my = xy[1];
-    window_to_block_fl(region, &block, &mx, &my);
-    /* Block units per window pixel (blocks can be zoomed). */
-    float mx2 = xy[0] + 100.0f, my2 = xy[1] + 100.0f;
-    window_to_block_fl(region, &block, &mx2, &my2);
-    const float sx = fabsf(mx2 - mx) / 100.0f;
-    const float sy = fabsf(my2 - my) / 100.0f;
-
-    if ((block.flag & BLOCK_CLIPTOP && block.rect.ymax - UI_MENU_SCROLL_MOUSE < my) ||
-        (block.flag & BLOCK_CLIPBOTTOM && block.rect.ymin + UI_MENU_SCROLL_MOUSE > my))
-    {
-      continue;
-    }
-
-    for (Button &but : block.buttons() | std::views::reverse) {
-      if (find_poll && find_poll(&but, find_custom_data) == false) {
-        continue;
-      }
-      if (but.pie_dir != UI_RADIAL_NONE || !button_is_interactive_ex(&but, labeledit, false)) {
-        continue;
-      }
-
-      const float w_px = BLI_rctf_size_x(&but.rect) / std::max(sx, 1e-6f);
-      const float h_px = BLI_rctf_size_y(&but.rect) / std::max(sy, 1e-6f);
-      const float pad_x = std::clamp((target_px - w_px) * 0.5f, 0.0f, max_pad_px) * sx;
-      const float pad_y = std::clamp((target_px - h_px) * 0.5f, 0.0f, max_pad_px) * sy;
-
-      if (pad_x <= 0.0f && pad_y <= 0.0f && !BLI_rctf_isect_pt(&but.rect, mx, my)) {
-        continue;
-      }
-
-      rctf grown = but.rect;
-      BLI_rctf_pad(&grown, pad_x, pad_y);
-      if (!BLI_rctf_isect_pt(&grown, mx, my)) {
-        continue;
-      }
-
-      /* Distance from the point to the button itself, in window pixels. */
-      const float dx = std::max({but.rect.xmin - mx, 0.0f, mx - but.rect.xmax}) / std::max(sx, 1e-6f);
-      const float dy = std::max({but.rect.ymin - my, 0.0f, my - but.rect.ymax}) / std::max(sy, 1e-6f);
-      const float dist = dx * dx + dy * dy;
-
-      if (dist < best_dist) {
-        best_dist = dist;
-        best = &but;
-      }
-    }
-
-    if (block.flag & BLOCK_CLIP_EVENTS) {
-      if (BLI_rctf_isect_pt(&block.rect, mx, my)) {
-        break;
-      }
-    }
-  }
-
-  return best;
-}
-#endif
-
 Button *button_find_mouse_over_ex(const ARegion *region,
                                   const int xy[2],
                                   const bool labeledit,
@@ -489,13 +383,6 @@ Button *button_find_mouse_over_ex(const ARegion *region,
       }
     }
   }
-
-#ifdef __ANDROID__
-  /* Android touch: hit slop for finger touches when no exact hit. */
-  if (butover == nullptr && !for_tooltip) {
-    butover = button_find_touch_slop(region, xy, labeledit, find_poll, find_custom_data);
-  }
-#endif
 
   return butover;
 }

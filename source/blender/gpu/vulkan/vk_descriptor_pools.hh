@@ -55,15 +55,6 @@ class VKDescriptorPools {
   static constexpr int MAX_POOL_ALLOCATION_RETRIES = 4;
   /** Remaining pool-recovery retries for the current allocation recursion. */
   int allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
-  /**
-   * Use the extended recovery path (retry budget, `VK_ERROR_OUT_OF_DEVICE_MEMORY` handling and
-   * stale descriptor set invalidation).
-   *
-   * Only enabled on Imagination PowerVR GPUs, whose drivers need it. Other GPUs keep the plain
-   * recovery path: invalidating descriptor sets there made menus and the UI stop working after a
-   * while on Mali.
-   */
-  bool use_extended_recovery_ = false;
 
  public:
   ~VKDescriptorPools();

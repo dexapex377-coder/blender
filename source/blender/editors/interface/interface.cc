@@ -2405,8 +2405,7 @@ void block_draw(const bContext *C, Block *block)
     float subpanel_backcolor[4]{0.2f, 0.3f, 0.33f, 0.05f};
     const bTheme *btheme = theme::theme_get();
     const float aspect = block->panel->runtime->block->aspect;
-    const float radius = theme::theme_panel_roundness(btheme->tui.panel_roundness) *
-                         U.widget_unit * 0.5f / aspect;
+    const float radius = btheme->tui.panel_roundness * U.widget_unit * 0.5f / aspect;
     draw_layout_panels_backdrop(region, block->panel, radius, subpanel_backcolor);
   }
 

@@ -227,13 +227,6 @@ void VKDevice::init_debug_callbacks()
   debugging_tools_.init(vk_instance_);
 }
 
-bool VKDevice::is_imagination_powervr() const
-{
-  /* PCI vendor ID of Imagination Technologies (PowerVR). */
-  constexpr uint32_t imagination_vendor_id = 0x1010;
-  return vk_physical_device_properties_.vendorID == imagination_vendor_id;
-}
-
 bool VKDevice::format_supports_linear_filter(VkFormat vk_format) const
 {
   std::scoped_lock lock(format_linear_filter_mutex_);

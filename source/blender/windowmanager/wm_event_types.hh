@@ -340,10 +340,9 @@ enum wmEventType : int16_t {
   TOUCH_TWO_FINGER_TAP = 0x0200,   /* 512 */
   TOUCH_THREE_FINGER_TAP = 0x0201, /* 513 */
   TOUCH_FOUR_FINGER_TAP = 0x0202,  /* 514 */
-  TOUCH_DOUBLE_TAP = 0x0203,       /* 515 */
 
 /* Maximum touch value (inclusive). */
-#define _EVT_TOUCH_MAX 0x0203 /* 515 */
+#define _EVT_TOUCH_MAX 0x0202 /* 514 */
 
   /* ********** End of Input devices. ********** */
 

@@ -68,9 +68,6 @@ class GHOST_WindowSDL : public GHOST_Window {
   void getClientBounds(GHOST_Rect &bounds) const override;
   void getSafeArea(GHOST_Rect &bounds) const override;
 
-  uint16_t getDPIHint() override;
-  float getTouchTargetPx() override;
-
  protected:
   /**
    * \param type: The type of rendering context create.
@@ -114,4 +111,6 @@ class GHOST_WindowSDL : public GHOST_Window {
     // TODO
     return GHOST_kSuccess;
   }
+
+  uint16_t getDPIHint() override;
 };

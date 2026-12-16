@@ -457,8 +457,9 @@ static void wheel_draw_button(const Wheel &wheel, const Button button, const int
 {
   const uiWidgetColors &colors = ui::theme::theme_get()->tui.wcol_toolbar_item;
   const bool active = (wheel.modifiers & wheel_button_modifier(button)) != 0;
-  float fill[4];
+  float fill[4], outline[4];
   rgba_uchar_to_float(fill, active ? colors.inner_sel : colors.inner);
+  rgba_uchar_to_float(outline, colors.outline);
   bool pressed = false;
   for (const Wheel::Contact &contact : wheel.contacts) {
     pressed |= contact.button == button && !contact.moved;
@@ -469,26 +470,9 @@ static void wheel_draw_button(const Wheel &wheel, const Button button, const int
     }
   }
   const rctf rect = wheel_button_rect(wheel, button);
-  const float radius = BLI_rctf_size_x(&rect) * 0.5f;
   ui::draw_roundbox_corner_set(ui::CNR_ALL);
-
-  /* Liquid Glass: a soft shadow under a translucent disc with a bright rim, as the floating
-   * controls of the tablet interface lift off the picture. */
-  rctf shadow = rect;
-  BLI_rctf_translate(&shadow, 0.0f, -1.5f * UI_SCALE_FAC);
-  BLI_rctf_pad(&shadow, 1.5f * UI_SCALE_FAC, 1.5f * UI_SCALE_FAC);
-  const float shadow_col[4] = {0.0f, 0.0f, 0.0f, 0.35f};
-  ui::draw_roundbox_4fv(&shadow, true, radius + 1.5f * UI_SCALE_FAC, shadow_col);
-
-  float glass_fill[4] = {fill[0], fill[1], fill[2], fill[3] * 0.85f};
-  if (!active) {
-    for (int i = 0; i < 3; i++) {
-      glass_fill[i] = 0.35f * fill[i] + 0.65f * 0.10f;
-    }
-  }
-  const float rim[4] = {1.0f, 1.0f, 1.0f, active ? 0.55f : 0.30f};
-  ui::draw_roundbox_4fv_ex(&rect, glass_fill, nullptr, 0.0f, rim, UI_SCALE_FAC, radius);
-
+  ui::draw_roundbox_4fv_ex(
+      &rect, fill, nullptr, 0.0f, outline, UI_SCALE_FAC, BLI_rctf_size_x(&rect) * 0.5f);
   const uchar *text = active ? colors.text_sel : colors.text;
   const float x = BLI_rctf_cent_x(&rect);
   const float y = BLI_rctf_cent_y(&rect);
@@ -511,29 +495,6 @@ static void wheel_draw_button(const Wheel &wheel, const Button button, const int
   }
 }
 
-/** The glass plate the dial's buttons sit on, as the round backdrop of the touch controls. */
-static void wheel_draw_plate(const Wheel &wheel)
-{
-  if (wheel.collapsed) {
-    return;
-  }
-  const float radius = wheel_radius(wheel) + 0.85f * UI_UNIT_X * wheel_scale;
-  rctf plate = {wheel.center[0] - radius,
-                wheel.center[0] + radius,
-                wheel.center[1] - radius,
-                wheel.center[1] + radius};
-
-  rctf shadow = plate;
-  BLI_rctf_translate(&shadow, 0.0f, -3.0f * UI_SCALE_FAC);
-  const float shadow_col[4] = {0.0f, 0.0f, 0.0f, 0.28f};
-  ui::draw_roundbox_corner_set(ui::CNR_ALL);
-  ui::draw_roundbox_4fv(&shadow, true, radius, shadow_col);
-
-  const float glass[4] = {0.09f, 0.09f, 0.10f, 0.32f};
-  const float rim[4] = {1.0f, 1.0f, 1.0f, 0.16f};
-  ui::draw_roundbox_4fv_ex(&plate, glass, nullptr, 0.0f, rim, UI_SCALE_FAC, radius);
-}
-
 void wm_modifier_wheel_draw(wmWindow *win)
 {
   const Wheel &wheel = win->runtime->modifier_wheel;
@@ -542,7 +503,6 @@ void wm_modifier_wheel_draw(wmWindow *win)
   }
   wheel_clamp(win);
   GPU_blend(GPU_BLEND_ALPHA);
-  wheel_draw_plate(wheel);
   wheel_draw_button(wheel, Button::Handle, wheel.collapsed ? ICON_ADD : ICON_COLLAPSEMENU);
   if (!wheel.collapsed) {
     wheel_draw_button(wheel, Button::Ctrl, ICON_EVENT_CTRL);

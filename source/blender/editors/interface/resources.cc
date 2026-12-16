@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <algorithm>
 
 #include "MEM_guardedalloc.h"
 
@@ -1144,28 +1143,6 @@ void theme_set(int spacetype, int regionid)
 const bTheme *theme_get()
 {
   return U.themes.first();
-}
-
-float theme_roundness(const float roundness)
-{
-#ifdef __ANDROID__
-  /* Android touch UI: rounder controls sit better under a finger and follow the tablet
-   * interface this port reproduces, whose floating sections use large continuous corners. */
-  if (U.touch_ui_enabled) {
-    return std::max(roundness, 0.5f);
-  }
-#endif
-  return roundness;
-}
-
-float theme_panel_roundness(const float roundness)
-{
-#ifdef __ANDROID__
-  if (U.touch_ui_enabled) {
-    return std::max(roundness, 1.0f);
-  }
-#endif
-  return roundness;
 }
 
 void theme_store(bThemeState *theme_state)

@@ -38,7 +38,6 @@ set(SRC
   intern/wm_menu_type.cc
   intern/wm_modifier_wheel.cc
   intern/wm_operator_props.cc
-  intern/wm_touch_ui.cc
   intern/wm_operator_type.cc
   intern/wm_operator_utils.cc
   intern/wm_operators.cc

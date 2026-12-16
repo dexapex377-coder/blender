@@ -381,16 +381,6 @@ static void rna_userdef_gizmo_update(Main *bmain, Scene *scene, PointerRNA *ptr)
   rna_userdef_update(bmain, scene, ptr);
 }
 
-static void rna_userdef_interface_style_update(Main *bmain, Scene *scene, PointerRNA *ptr)
-{
-  /* Changing interface style requires a full redraw and region size refresh. */
-  WM_main_add_notifier(NC_WINDOW, nullptr);
-  WM_main_add_notifier(NC_SCREEN | NA_EDITED, nullptr);
-  USERDEF_TAG_DIRTY;
-
-  rna_userdef_update(bmain, scene, ptr);
-}
-
 static void rna_userdef_theme_update_icons(Main *bmain, Scene *scene, PointerRNA *ptr)
 {
   rna_userdef_theme_update(bmain, scene, ptr);
@@ -5624,47 +5614,6 @@ static void rna_def_userdef_view(BlenderRNA *brna)
   RNA_def_property_range(prop, 30, 200);
   RNA_def_property_ui_text(prop, "Navigate Gizmo Size", "The Navigate Gizmo size");
   RNA_def_property_update(prop, 0, "rna_userdef_gizmo_update");
-
-  /* Interface Style */
-  static const EnumPropertyItem interface_style_items[] = {
-      {USER_INTERFACE_STYLE_CLASSIC, "CLASSIC", 0, "Classic Desktop", "Blender's standard interface for mouse and keyboard"},
-      {USER_INTERFACE_STYLE_TOUCH, "TOUCH", 0, "Touch", "Touch-optimized interface with floating controls, dock and drawer"},
-      {USER_INTERFACE_STYLE_NATIVE_IOS, "NATIVE_IOS", 0, "Native iOS", "Native iPadOS controls over the 3D Viewport (iOS only)"},
-      {0, nullptr, 0, nullptr, nullptr},
-  };
-
-  prop = RNA_def_property(srna, "interface_style", PROP_ENUM, PROP_NONE);
-  RNA_def_property_enum_sdna(prop, nullptr, "interface_style.style");
-  RNA_def_property_enum_items(prop, interface_style_items);
-  RNA_def_property_ui_text(prop, "Interface Style", "User interface style");
-  RNA_def_property_update(prop, 0, "rna_userdef_interface_style_update");
-
-  /* Interface Style Flags */
-  prop = RNA_def_property(srna, "interface_style_hide_puck", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "interface_style.flag", USER_INTERFACE_STYLE_HIDE_PUCK);
-  RNA_def_property_ui_text(prop, "Hide Puck", "Hide the puck (Shift, Alt, Ctrl and Quick Menu)");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
-  prop = RNA_def_property(srna, "interface_style_hide_undo_redo", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "interface_style.flag", USER_INTERFACE_STYLE_HIDE_UNDO_REDO);
-  RNA_def_property_ui_text(prop, "Hide Undo/Redo", "Hide the Undo and Redo arrows");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
-  /* Android Touch UI */
-  prop = RNA_def_property(srna, "touch_ui_enabled", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_enabled", 1);
-  RNA_def_property_ui_text(prop, "Touch UI", "Enable touch UI adaptations for mobile devices");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
-  prop = RNA_def_property(srna, "touch_ui_hit_slop", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_hit_slop", 1);
-  RNA_def_property_ui_text(prop, "Hit Slop", "Expand button touch targets for easier finger interaction");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
-  prop = RNA_def_property(srna, "touch_ui_double_tap", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_double_tap", 1);
-  RNA_def_property_ui_text(prop, "Double Tap", "Double tap to frame all in editors");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
 
   /* Lookdev */
   prop = RNA_def_property(srna, "lookdev_sphere_size", PROP_INT, PROP_PIXEL);

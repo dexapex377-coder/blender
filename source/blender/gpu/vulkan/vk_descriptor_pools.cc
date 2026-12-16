@@ -35,19 +35,6 @@ VKDescriptorPools::~VKDescriptorPools()
 
 void VKDescriptorPools::init(const VKDevice &device)
 {
-  /* Only Imagination PowerVR needs the extended recovery (see `use_extended_recovery_`).
-   * Other GPUs, Mali included, must keep the plain path that has always worked there. */
-  use_extended_recovery_ = device.is_imagination_powervr();
-  allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
-
-  const VkPhysicalDeviceProperties &properties = device.physical_device_properties_get();
-  CLOG_INFO(&LOG,
-            "Descriptor pool recovery: %s (vendor 0x%04x, device 0x%04x, \"%s\")",
-            use_extended_recovery_ ? "extended (PowerVR workaround)" : "default",
-            properties.vendorID,
-            properties.deviceID,
-            properties.deviceName);
-
   ensure_pool(device);
 }
 
@@ -87,12 +74,9 @@ void VKDescriptorPools::discard_active_pool(VKContext &context)
 {
   context.discard_pool.discard_descriptor_pool_for_reuse(vk_descriptor_pool_, this);
   vk_descriptor_pool_ = VK_NULL_HANDLE;
-  if (use_extended_recovery_) {
-    /* Sets from the discarded pool become invalid once it is reset: never reuse the cached one.
-     * Only PowerVR needs this; on other drivers it makes menus and the UI stop working. */
-    context.state_manager_get().is_dirty = true;
-    context.descriptor_set_get().invalidate();
-  }
+  /* Sets from the discarded pool become invalid once it is reset: never reuse the cached one. */
+  context.state_manager_get().is_dirty = true;
+  context.descriptor_set_get().invalidate();
 }
 
 void VKDescriptorPools::recycle(VkDescriptorPool vk_descriptor_pool)
@@ -105,34 +89,7 @@ void VKDescriptorPools::recycle(VkDescriptorPool vk_descriptor_pool)
 
 VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descriptor_set_layout)
 {
-  if (!use_extended_recovery_) {
-    /* Default recovery path: try again with a fresh pool on the classic out-of-pool results. */
-    BLI_assert(descriptor_set_layout != VK_NULL_HANDLE);
-    BLI_assert(vk_descriptor_pool_ != VK_NULL_HANDLE);
-    const VKDevice &device = VKBackend::get().device;
-
-    VkDescriptorSetAllocateInfo allocate_info = {};
-    allocate_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-    allocate_info.descriptorPool = vk_descriptor_pool_;
-    allocate_info.descriptorSetCount = 1;
-    allocate_info.pSetLayouts = &descriptor_set_layout;
-    VkDescriptorSet vk_descriptor_set = VK_NULL_HANDLE;
-    VkResult result = device.functions.vkAllocateDescriptorSets(
-        device.vk_handle(), &allocate_info, &vk_descriptor_set);
-
-    if (ELEM(result, VK_ERROR_OUT_OF_POOL_MEMORY, VK_ERROR_FRAGMENTED_POOL)) {
-      {
-        VKContext &context = *VKContext::get();
-        discard_active_pool(context);
-        ensure_pool(device);
-      }
-      return allocate(descriptor_set_layout);
-    }
-
-    return vk_descriptor_set;
-  }
-
-  /* PowerVR: fresh retry budget for every descriptor set. */
+  /* Fresh retry budget for every descriptor set. */
   allocation_retries_ = MAX_POOL_ALLOCATION_RETRIES;
   return allocate_with_retries(descriptor_set_layout);
 }

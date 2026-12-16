@@ -982,39 +982,6 @@ void GHOST_SystemSDL::processTouchEvent(const SDL_TouchFingerEvent &sdl_sub_evt)
       push_touch_button(GHOST_kEventButtonDown, false);
       push_touch_button(GHOST_kEventButtonUp, false);
     }
-
-#ifdef __ANDROID__
-    /* Android touch: double tap detection for single finger.
-     * Similar to iOS: 350ms timeout, 40pt distance threshold. */
-    static uint64_t last_tap_time_ms = 0;
-    static float last_tap_x = 0.0f;
-    static float last_tap_y = 0.0f;
-    constexpr uint64_t double_tap_timeout_ms = 350;
-    constexpr float double_tap_threshold_pts = 40.0f;
-
-    /* Get DPI from the SDL window. */
-    GHOST_WindowSDL *sdl_window = static_cast<GHOST_WindowSDL *>(window);
-    const float dpi = sdl_window->getDPIHint();
-    const float double_tap_threshold = double_tap_threshold_pts * dpi / 72.0f;
-    const float dx = (touch->x - last_tap_x) * width;
-    const float dy = (touch->y - last_tap_y) * height;
-    const float dist_sq = dx * dx + dy * dy;
-    const bool is_double_tap = last_tap_time_ms > 0 &&
-                               event_ms - last_tap_time_ms < double_tap_timeout_ms &&
-                               dist_sq < double_tap_threshold * double_tap_threshold;
-
-    if (is_double_tap) {
-      /* Double tap detected: send GHOST_kEventDoubleTap event. */
-      pushEvent(std::make_unique<GHOST_Event>(event_ms, GHOST_kEventDoubleTap, window));
-      last_tap_time_ms = 0;  /* Prevent triple-tap from triggering again. */
-    }
-    else {
-      last_tap_time_ms = event_ms;
-      last_tap_x = touch->x;
-      last_tap_y = touch->y;
-    }
-#endif
-
     pushEvent(std::make_unique<GHOST_Event>(event_ms, GHOST_kEventCursorHoverClear, window));
     reset_touch_state();
     return;

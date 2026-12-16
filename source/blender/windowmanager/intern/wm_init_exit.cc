@@ -77,8 +77,6 @@
 
 #include "RNA_define.hh"
 
-#include "ED_sharit_frame.hh"
-
 #include "WM_api.hh"
 #include "WM_keymap.hh"
 #include "WM_message.hh"
@@ -346,8 +344,6 @@ void WM_init(bContext *C, int argc, const char **argv)
     WM_ndof_deadzone_set(U.ndof_deadzone);
 #endif
     WM_init_gpu_offscreen();
-
-    /* Touch UI frame: register frame callbacks once the window exists. */
 
     if (!WM_platform_support_perform_checks()) {
       WM_exit(C, -1);

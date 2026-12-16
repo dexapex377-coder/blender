@@ -107,7 +107,7 @@ ScrEdge *screen_geom_area_map_find_active_scredge(
 
 bool ED_screen_edge_snap_for_touch(wmWindow *win, int xy[2])
 {
-  if ((U.app_flag & USER_APP_LOCK_EDGE_RESIZE) || !U.touch_ui_enabled) {
+  if (U.app_flag & USER_APP_LOCK_EDGE_RESIZE) {
     return false;
   }
   const bScreen *screen = WM_window_get_active_screen(win);
@@ -124,7 +124,7 @@ bool ED_screen_edge_snap_for_touch(wmWindow *win, int xy[2])
    * So a press that lands near a border is moved onto it. Nothing downstream knows the difference:
    * the border belongs to no region, so the press reaches the screen keymap and starts the move
    * exactly as a precise one would. */
-  const int radius = int(0.5f * WM_window_touch_target_px(win));
+  const int radius = int(12.0f * UI_SCALE_FAC);
 
   /* Only from the open side of an editor. Inside a header, a tool bar or a nav bar the press
    * belongs to the widget under it, and those strips sit right against the border. */
@@ -175,69 +175,6 @@ ScrEdge *screen_geom_find_active_scredge(const wmWindow *win,
         &win->global_areas, &win_rect, mx, my, int(BORDERPADDING_GLOBAL));
   }
   return se;
-}
-
-/**
- * Find an editor edge within the touch target radius of the given coordinates.
- * This is the Android equivalent of iOS's ED_screen_ios_finger_edge_ex.
- * Returns the edge if the point is within half the touch target size of a movable edge.
- * \param drag_axis: 0 = any, 1 = horizontal edge (vertical drag), 2 = vertical edge (horizontal drag).
- */
-ScrEdge *ED_screen_finger_edge(const wmWindow *win, const bScreen *screen, int x, int y, int drag_axis)
-{
-  if ((U.app_flag & USER_APP_LOCK_EDGE_RESIZE) || !U.touch_ui_enabled || win == nullptr ||
-      screen == nullptr)
-  {
-    return nullptr;
-  }
-
-  rcti bounds;
-  WM_window_screen_rect_calc(win, &bounds);
-  const float pad = 0.5f * WM_window_touch_target_px(win);
-  ScrEdge *best = nullptr;
-  float best_dist = pad + 1.0f;
-  /* Best edge matching the requested drag axis (if any). */
-  ScrEdge *best_axis = nullptr;
-  float best_axis_dist = pad + 1.0f;
-
-  for (ScrEdge &se : const_cast<bScreen *>(screen)->edgebase) {
-    const bool horizontal = screen_geom_edge_is_horizontal(&se);
-    float dist;
-    if (horizontal) {
-      /* Edges on the window's border can't be moved. */
-      if (se.v1->vec.y <= bounds.ymin || se.v1->vec.y >= bounds.ymax - 1) {
-        continue;
-      }
-      const int lo = std::min(se.v1->vec.x, se.v2->vec.x);
-      const int hi = std::max(se.v1->vec.x, se.v2->vec.x);
-      if (x < lo || x > hi) {
-        continue;
-      }
-      dist = fabsf(float(y - se.v1->vec.y));
-    }
-    else {
-      if (se.v1->vec.x <= bounds.xmin || se.v1->vec.x >= bounds.xmax - 1) {
-        continue;
-      }
-      const int lo = std::min(se.v1->vec.y, se.v2->vec.y);
-      const int hi = std::max(se.v1->vec.y, se.v2->vec.y);
-      if (y < lo || y > hi) {
-        continue;
-      }
-      dist = fabsf(float(x - se.v1->vec.x));
-    }
-    /* The nearest edge wins (where three editors meet, the one the finger is closest to). */
-    if (dist <= pad && dist < best_dist) {
-      best_dist = dist;
-      best = &se;
-    }
-    /* Track best edge for the requested drag axis (iPad parity). */
-    if (drag_axis != 0 && horizontal == (drag_axis == 1) && dist <= pad && dist < best_axis_dist) {
-      best_axis_dist = dist;
-      best_axis = &se;
-    }
-  }
-  return best_axis ? best_axis : best;
 }
 
 /**

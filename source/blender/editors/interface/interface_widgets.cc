@@ -52,8 +52,6 @@
 #include "GPU_matrix.hh"
 #include "GPU_state.hh"
 
-#include "WM_api.hh"
-
 #include "UI_abstract_view.hh"
 
 #include "IMB_colormanagement.hh"
@@ -145,8 +143,6 @@ struct WidgetStateInfo {
   bool has_hold_action : 1;
   /** The button is in text input mode. */
   bool is_text_input : 1;
-  /** Window for touch interaction checks. */
-  const wmWindow *win = nullptr;
 };
 
 static const WidgetStateInfo STATE_INFO_NULL = {0};
@@ -3307,19 +3303,6 @@ static void widget_active_color(uiWidgetColors *wcol)
   color_mul_hsl_v3(wcol->text, 1.0f, 1.15f, dark ? 1.25f : 0.8f);
 }
 
-/**
- * Android touch: whether the hover/pressed look shows for finger touch.
- * A finger can't hover, so a control lights up only while the finger presses it;
- * after the finger lifts the cursor stays over the control, but it no longer looks hovered.
- */
-static bool android_touch_interaction_shown(const WidgetStateInfo *state)
-{
-  if (!U.touch_ui_enabled || !state->win || !WM_window_is_touch_interaction(state->win)) {
-    return false;
-  }
-  return true;
-}
-
 static const uchar *widget_color_blend_from_flags(const uiWidgetStateColors *wcol_state,
                                                   const WidgetStateInfo *state,
                                                   const EmbossType emboss)
@@ -3403,16 +3386,6 @@ static void widget_state(WidgetType *wt, const WidgetStateInfo *state, EmbossTyp
     }
   }
 
-  /* Android touch: show pressed/hover state for finger touch interactions.
-   * A finger can't hover, so a control lights up only while the finger presses it;
-   * after the finger lifts the cursor stays over the control, but it no longer looks hovered.
-   */
-  if (state->but_flag & UI_HOVER) {
-    if (android_touch_interaction_shown(state)) {
-      widget_active_color(&wt->wcol);
-    }
-  }
-
   if (state->but_flag & BUT_REDALERT) {
     uchar red[4];
     theme::get_color_4ubv(TH_REDALERT, red);
@@ -3457,12 +3430,12 @@ static void widget_state(WidgetType *wt, const WidgetStateInfo *state, EmbossTyp
 
 static float widget_radius_from_zoom(const float zoom, const uiWidgetColors *wcol)
 {
-  return theme::theme_roundness(wcol->roundness) * U.widget_unit * zoom;
+  return wcol->roundness * U.widget_unit * zoom;
 }
 
 static float widget_radius_from_rcti(const rcti *rect, const uiWidgetColors *wcol)
 {
-  return theme::theme_roundness(wcol->roundness) * BLI_rcti_size_y(rect);
+  return wcol->roundness * BLI_rcti_size_y(rect);
 }
 
 /** \} */
@@ -6094,7 +6067,6 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   state.but_drawflag = but->drawflag;
   state.emboss = but->emboss;
   state.draw_as_link = button_draw_as_link(but);
-  state.win = CTX_wm_window(C);
 
   /* Override selected flag for drawing. */
   if (but->flag & UI_SELECT_DRAW) {
@@ -6210,8 +6182,7 @@ static void draw_dialog_alert(Block *block, const rcti *rect)
   }
 
   const bTheme *btheme = theme::theme_get();
-  const float bg_radius = theme::theme_roundness(btheme->tui.wcol_menu_back.roundness) *
-                          U.widget_unit;
+  const float bg_radius = btheme->tui.wcol_menu_back.roundness * U.widget_unit;
   const float line_width = 3.0f * UI_SCALE_FAC;
   const float radius = (bg_radius > (line_width * 2.0f)) ? 0.0f : bg_radius;
   const float padding = (bg_radius > (line_width * 2.0f)) ? bg_radius : 0.0f;

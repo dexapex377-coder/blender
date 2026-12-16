@@ -260,13 +260,6 @@ class GHOST_Window : public GHOST_IWindow {
     return hdr_info_;
   }
 
-  /** \copydoc #GHOST_IWindow::getTouchTargetPx */
-  float getTouchTargetPx() override
-  {
-    /* Default fallback: 48 dp at 160 dpi with no scaling. */
-    return 48.0f;
-  }
-
 #ifdef WITH_INPUT_IME
   void beginIME(
       int32_t /*x*/, int32_t /*y*/, int32_t /*w*/, int32_t /*h*/, bool /*completed*/) override

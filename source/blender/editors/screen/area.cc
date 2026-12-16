@@ -43,7 +43,6 @@
 #include "ED_screen_types.hh"
 #include "ED_space_api.hh"
 #include "ED_time_scrub_ui.hh"
-#include "ED_sharit_frame.hh"
 #include "ED_userpref.hh"
 #include "ED_view3d.hh"
 
@@ -1184,50 +1183,6 @@ static void area_azone_init(const wmWindow *win, const bScreen *screen, ScrArea 
     return;
   }
 
-#ifdef __ANDROID__
-  /* Corner menu action zones for touch UI (Android only).
-   * Added FIRST so they are checked before AZONE_AREA in the corner lookup. */
-  const float target_px = WM_window_touch_target_px(win);
-  const int touch_w = int(target_px * 1.2f);  /* Slightly larger than touch target */
-  const int touch_h = int(target_px * 1.2f);
-
-  /* Four corners: bottom-left, bottom-right, top-left, top-right.
-   * Cast to float to avoid narrowing conversion warnings (int -> float in initializer list). */
-  const float corner_coords[4][4] = {
-      /* Bottom-left. */
-      {float(area->totrct.xmin - touch_w),
-       float(area->totrct.ymin - touch_h),
-       float(area->totrct.xmin + touch_w),
-       float(area->totrct.ymin + touch_h)},
-      /* Bottom-right. */
-      {float(area->totrct.xmax - touch_w),
-       float(area->totrct.ymin - touch_h),
-       float(area->totrct.xmax + touch_w),
-       float(area->totrct.ymin + touch_h)},
-      /* Top-left. */
-      {float(area->totrct.xmin - touch_w),
-       float(area->totrct.ymax - touch_h),
-       float(area->totrct.xmin + touch_w),
-       float(area->totrct.ymax + touch_h)},
-      /* Top-right. */
-      {float(area->totrct.xmax - touch_w),
-       float(area->totrct.ymax - touch_h),
-       float(area->totrct.xmax + touch_w),
-       float(area->totrct.ymax + touch_h)},
-  };
-
-  for (int i = 0; i < 4; i++) {
-    AZone *az = MEM_new<AZone>("actionzone");
-    BLI_addtail(&(area->actionzones), az);
-    az->type = AZONE_CORNER_MENU;
-    az->x1 = int(corner_coords[i][0]);
-    az->y1 = int(corner_coords[i][1]);
-    az->x2 = int(corner_coords[i][2]);
-    az->y2 = int(corner_coords[i][3]);
-    BLI_rcti_init(&az->rect, az->x1, az->x2, az->y1, az->y2);
-  }
-#endif
-
   /* Use a taller zone on the left side, the height of
    * the header, to make them easier to hit. The others
    * on the right are shorter to not interfere with
@@ -1755,15 +1710,6 @@ static void region_rect_recursive(
     return;
   }
 
-  /* Touch UI frame: for the main 3D view's first region (the window region),
-   * adjust the overlap_remainder to keep overlays inside the native chrome. */
-  if (region == area->regionbase.first() &&
-      area->spacetype == SPACE_VIEW3D &&
-      blender::ed::touch::frame_active())
-  {
-    blender::ed::touch::frame_overlap_rect(area, overlap_remainder);
-  }
-
   int prev_winx = region->winx;
   int prev_winy = region->winy;
 
@@ -2170,12 +2116,6 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
   area->totrct.xmax = area->v4->vec.x;
   area->totrct.ymin = area->v1->vec.y;
   area->totrct.ymax = area->v2->vec.y;
-
-  /* Touch UI frame: let the frame override the area's run-time rectangle. */
-  if (blender::ed::touch::frame_active()) {
-    blender::ed::touch::frame_area_rect(screen, area, window_rect);
-    return;
-  }
 
   /* Scale down totrct by the border size on all sides not at window edges. */
   if (!ED_area_is_global(area) && screen->state != SCREENFULL && !(screen->temp) &&

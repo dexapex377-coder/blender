@@ -347,24 +347,12 @@ void ED_screens_init(bContext *C, Main *bmain, wmWindowManager *wm);
  */
 void ED_screen_draw_edges(wmWindow *win);
 /**
- * The editor a finger is moving (drawn lifted, with a glass card), or nullptr.
- */
-const ScrArea *ED_screen_touch_moving_area();
-/**
  * Move a press that landed near an editor border onto it, for input that cannot be precise.
  *
  * Returns true when  xy was moved. Only presses in the main region of an editor are considered,
  * so the widget strips that sit against a border keep every press aimed at them.
  */
 bool ED_screen_edge_snap_for_touch(wmWindow *win, int xy[2]);
-
-/**
- * Find an editor edge within the touch target radius of the given coordinates.
- * This is the Android equivalent of iOS's ED_screen_ios_finger_edge_ex.
- * Returns the edge if the point is within half the touch target size of a movable edge.
- * \param drag_axis: 0 = any, 1 = horizontal edge (vertical drag), 2 = vertical edge (horizontal drag).
- */
-ScrEdge *ED_screen_finger_edge(const wmWindow *win, const bScreen *screen, int x, int y, int drag_axis = 0);
 
 /**
  * Make this screen usable.
@@ -427,12 +415,6 @@ void ED_screen_full_restore(bContext *C, ScrArea *area);
  * Otherwise, maximize with #ED_screen_state_toggle().
  */
 bScreen *ED_screen_state_maximized_create(bContext *C);
-
-/**
- * Create the touch-friendly area options menu (split, join, maximize, duplicate, close).
- * Used by the corner menu action zone on Android.
- */
-void screen_area_touch_menu_create(bContext *C, ScrArea *area);
 /**
  * This function toggles: if area is maximized/full then the parent will be restored.
  *
