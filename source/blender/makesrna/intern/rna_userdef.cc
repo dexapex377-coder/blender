@@ -5172,19 +5172,23 @@ static void rna_def_userdef_interface_style(BlenderRNA *brna)
   StructRNA *srna;
   PropertyRNA *prop;
 
-  prop = RNA_def_property(srna, "interface_style", PROP_ENUM, PROP_NONE);
-  RNA_def_property_enum_sdna(prop, nullptr, "interface_style");
+  srna = RNA_def_struct(brna, "InterfaceStyle", nullptr);
+  RNA_def_struct_sdna(srna, "UserDef_InterfaceStyle");
+  RNA_def_struct_ui_text(srna, "Interface Style", "User interface style settings");
+
+  prop = RNA_def_property(srna, "style", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "style");
   RNA_def_property_enum_items(prop, interface_style_items);
   RNA_def_property_ui_text(prop, "Interface Style", "User interface style");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
-  prop = RNA_def_property(srna, "interface_style_hide_puck", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "interface_style_flag", USER_INTERFACE_STYLE_HIDE_PUCK);
+  prop = RNA_def_property(srna, "hide_puck", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", USER_INTERFACE_STYLE_HIDE_PUCK);
   RNA_def_property_ui_text(prop, "Hide Puck", "Hide the puck (Shift, Alt, Ctrl and Quick Menu)");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
-  prop = RNA_def_property(srna, "interface_style_hide_undo_redo", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "interface_style_flag", USER_INTERFACE_STYLE_HIDE_UNDO_REDO);
+  prop = RNA_def_property(srna, "hide_undo_redo", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", USER_INTERFACE_STYLE_HIDE_UNDO_REDO);
   RNA_def_property_ui_text(prop, "Hide Undo/Redo", "Hide the Undo and Redo arrows");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
@@ -5198,8 +5202,8 @@ static void rna_def_userdef_interface_style(BlenderRNA *brna)
       {0, nullptr, 0, nullptr, nullptr},
   };
 
-  prop = RNA_def_property(srna, "interface_style_work_with", PROP_ENUM, PROP_NONE);
-  RNA_def_property_enum_sdna(prop, nullptr, "interface_style_work_with");
+  prop = RNA_def_property(srna, "work_with", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "work_with");
   RNA_def_property_enum_items(prop, work_with_items);
   RNA_def_property_ui_text(prop, "Work With", "What one finger does on content");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
@@ -7060,8 +7064,10 @@ static void rna_def_userdef_input(BlenderRNA *brna)
   RNA_def_property_struct_type(prop, "XrNavigation");
   RNA_def_property_ui_text(prop, "XR Navigation", "Settings for navigation in XR");
 
-  prop = RNA_def_property(srna, "interface_style", PROP_ENUM, PROP_NONE);
-  RNA_def_property_enum_sdna(prop, nullptr, "interface_style");
+  prop = RNA_def_property(srna, "interface_style", PROP_POINTER, PROP_NONE);
+  RNA_def_property_pointer_sdna(prop, nullptr, "interface_style");
+  RNA_def_property_flag(prop, PROP_NEVER_NULL);
+  RNA_def_property_struct_type(prop, "InterfaceStyle");
   RNA_def_property_ui_text(prop, "Interface Style", "User interface style settings");
 
 #  ifdef WITH_INPUT_NDOF

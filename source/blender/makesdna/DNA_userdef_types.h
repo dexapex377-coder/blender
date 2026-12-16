@@ -914,6 +914,15 @@ enum eUserDef_WorkWith : char {
   USER_WORK_WITH_PENCIL = 2,
 };
 
+/** Which interface the app shows. */
+struct UserDef_InterfaceStyle {
+  eUserDef_InterfaceStyle style = USER_INTERFACE_STYLE_CLASSIC;
+  char flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO | USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
+              USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
+  char work_with = USER_WORK_WITH_FINGERS;
+  char _pad0[5] = {};
+};
+
 struct UserDef_Runtime {
   /** Mark as changed so the preferences are saved on exit. */
   char is_dirty = 0;
@@ -1440,14 +1449,8 @@ struct UserDef {
   struct XrNavigation xr_navigation;
 
   /** Interface style: Classic Desktop or Touch. */
-  eUserDef_InterfaceStyle interface_style = USER_INTERFACE_STYLE_CLASSIC;
-  /** Interface style flags. */
-  char interface_style_flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
-                              USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
-                              USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
-  /** Work with mode. */
-  eUserDef_WorkWith interface_style_work_with = USER_WORK_WITH_FINGERS;
-  char _pad_interface_style[5] = {};
+  UserDef_InterfaceStyle interface_style;
+  char _pad_interface_style[4] = {};
 
   /** The UI for the user preferences. */
   UserDef_SpaceData space_data;
