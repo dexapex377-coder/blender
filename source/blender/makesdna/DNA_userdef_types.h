@@ -1450,7 +1450,7 @@ struct UserDef {
 
   /** Interface style: Classic Desktop or Touch. */
   UserDef_InterfaceStyle interface_style;
-  char _pad_interface_style[4] = {};
+  char _pad_interface_style[8] = {};
 
   /** The UI for the user preferences. */
   UserDef_SpaceData space_data;
