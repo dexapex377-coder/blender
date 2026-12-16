@@ -1447,6 +1447,7 @@ struct UserDef {
                               USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
   /** Work with mode. */
   eUserDef_WorkWith interface_style_work_with = USER_WORK_WITH_FINGERS;
+  char _pad_interface_style[5] = {};
 
   /** The UI for the user preferences. */
   UserDef_SpaceData space_data;
