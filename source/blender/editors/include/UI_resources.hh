@@ -510,6 +510,19 @@ void theme_set(int spacetype, int regionid);
 const bTheme *theme_get();
 
 /**
+ * Corner roundness for the active theme, raised by the Touch UI preference.
+ *
+ * Widgets, menus and popups ask for their corner radius through this so the Android touch
+ * interface keeps the rounder controls of its tablet design.
+ */
+float theme_roundness(float roundness);
+
+/**
+ * Same as #theme_roundness for panels, which use their own roundness scale.
+ */
+float theme_panel_roundness(float roundness);
+
+/**
  * For the rare case we need to temp swap in a different theme (off-screen render).
  */
 void theme_store(bThemeState *theme_state);

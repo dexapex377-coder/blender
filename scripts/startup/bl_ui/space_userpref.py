@@ -229,6 +229,10 @@ class USERPREF_PT_interface_display(InterfacePanel, CenterAlignMixIn, Panel):
 
         col = layout.column()
 
+        col.prop(view, "interface_style", expand=True)
+
+        col.separator()
+
         col.prop(view, "ui_scale", text="Resolution Scale")
         col.prop(view, "ui_line_width", text="Line Width")
         col.prop(view, "show_splash", text="Splash Screen")
@@ -247,6 +251,13 @@ class USERPREF_PT_interface_display(InterfacePanel, CenterAlignMixIn, Panel):
         col = layout.column(heading="Search", align=True)
         col.prop(prefs, "use_recent_searches", text="Sort by Most Recent")
         col.prop(prefs, "show_hidden_ids", text="Show Hidden")
+
+        # Touch UI specific options when Touch style is selected
+        if view.interface_style == 'TOUCH':
+            col.separator()
+            col = layout.column(heading="Touch UI", align=True)
+            col.prop(view, "interface_style_hide_puck", text="Hide Puck (Shift/Ctrl/Alt + Quick Menu)")
+            col.prop(view, "interface_style_hide_undo_redo", text="Hide Undo/Redo Arrows")
 
 
 class USERPREF_PT_interface_text(InterfacePanel, CenterAlignMixIn, Panel):
@@ -1095,11 +1106,21 @@ class USERPREF_PT_viewport_display(ViewportPanel, CenterAlignMixIn, Panel):
         col.separator()
 
         col = layout.column(heading="Touch UI")
-        col.prop(view, "touch_ui_enabled", text="Enable Touch UI")
-        subcol = col.column()
-        subcol.active = view.touch_ui_enabled
-        subcol.prop(view, "touch_ui_hit_slop", text="Hit Slop (Expanded Button Targets)")
-        subcol.prop(view, "touch_ui_double_tap", text="Double Tap to Frame All")
+        if view.interface_style == 'TOUCH':
+            col.prop(view, "touch_ui_enabled", text="Touch UI Adaptations (Legacy)")
+            subcol = col.column()
+            subcol.active = view.touch_ui_enabled
+            subcol.prop(view, "touch_ui_hit_slop", text="Hit Slop (Expanded Button Targets)")
+            subcol.prop(view, "touch_ui_double_tap", text="Double Tap to Frame All")
+        else:
+            row = col.row()
+            row.active = False
+            row.prop(view, "touch_ui_enabled", text="Touch UI Adaptations (Enable 'Touch' style above)")
+            row = col.row()
+            row.active = False
+            subcol = row.column()
+            subcol.prop(view, "touch_ui_hit_slop", text="Hit Slop (Expanded Button Targets)")
+            subcol.prop(view, "touch_ui_double_tap", text="Double Tap to Frame All")
 
         col.separator()
 

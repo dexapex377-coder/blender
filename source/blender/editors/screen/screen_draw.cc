@@ -236,6 +236,11 @@ void ED_screen_draw_edges(wmWindow *win)
   }
 #endif
 
+  /* Touch UI frame: draw gaps (border color) outside shown editors. */
+  if (ed::touch::frame_active()) {
+    ed::touch::frame_draw_gaps(win);
+  }
+
   GPU_blend(GPU_BLEND_NONE);
   GPU_scissor_test(false);
 }

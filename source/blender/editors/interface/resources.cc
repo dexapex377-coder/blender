@@ -1145,6 +1145,28 @@ const bTheme *theme_get()
   return U.themes.first();
 }
 
+float theme_roundness(const float roundness)
+{
+#ifdef __ANDROID__
+  /* Android touch UI: rounder controls sit better under a finger and follow the tablet
+   * interface this port reproduces, whose floating sections use large continuous corners. */
+  if (U.touch_ui_enabled) {
+    return MAX2(roundness, 0.5f);
+  }
+#endif
+  return roundness;
+}
+
+float theme_panel_roundness(const float roundness)
+{
+#ifdef __ANDROID__
+  if (U.touch_ui_enabled) {
+    return MAX2(roundness, 1.0f);
+  }
+#endif
+  return roundness;
+}
+
 void theme_store(bThemeState *theme_state)
 {
   *theme_state = g_theme_state;

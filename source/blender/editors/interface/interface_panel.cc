@@ -1125,7 +1125,9 @@ static void panel_draw_border(const Panel *panel,
 
   const bTheme *btheme = theme::theme_get();
   const float aspect = panel->runtime->block->aspect;
-  const float radius = (btheme->tui.panel_roundness * U.widget_unit * 0.5f) / aspect;
+  const float radius = (theme::theme_panel_roundness(btheme->tui.panel_roundness) *
+                        U.widget_unit * 0.5f) /
+                       aspect;
   draw_roundbox_corner_set(CNR_ALL);
 
   rctf box_rect;
@@ -1304,7 +1306,8 @@ static void panel_draw_aligned_backdrop(const ARegion *region,
 
   const bTheme *btheme = theme::theme_get();
   const float aspect = panel->runtime->block->aspect;
-  const float radius = btheme->tui.panel_roundness * U.widget_unit * 0.5f / aspect;
+  const float radius = theme::theme_panel_roundness(btheme->tui.panel_roundness) *
+                       U.widget_unit * 0.5f / aspect;
 
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
   GPU_blend(GPU_BLEND_ALPHA);

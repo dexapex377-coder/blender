@@ -3457,12 +3457,12 @@ static void widget_state(WidgetType *wt, const WidgetStateInfo *state, EmbossTyp
 
 static float widget_radius_from_zoom(const float zoom, const uiWidgetColors *wcol)
 {
-  return wcol->roundness * U.widget_unit * zoom;
+  return theme::theme_roundness(wcol->roundness) * U.widget_unit * zoom;
 }
 
 static float widget_radius_from_rcti(const rcti *rect, const uiWidgetColors *wcol)
 {
-  return wcol->roundness * BLI_rcti_size_y(rect);
+  return theme::theme_roundness(wcol->roundness) * BLI_rcti_size_y(rect);
 }
 
 /** \} */
@@ -6210,7 +6210,8 @@ static void draw_dialog_alert(Block *block, const rcti *rect)
   }
 
   const bTheme *btheme = theme::theme_get();
-  const float bg_radius = btheme->tui.wcol_menu_back.roundness * U.widget_unit;
+  const float bg_radius = theme::theme_roundness(btheme->tui.wcol_menu_back.roundness) *
+                          U.widget_unit;
   const float line_width = 3.0f * UI_SCALE_FAC;
   const float radius = (bg_radius > (line_width * 2.0f)) ? 0.0f : bg_radius;
   const float padding = (bg_radius > (line_width * 2.0f)) ? bg_radius : 0.0f;

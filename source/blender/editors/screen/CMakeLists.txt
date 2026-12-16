@@ -30,6 +30,7 @@ set(SRC
   workspace_edit.cc
   workspace_layout_edit.cc
   workspace_listen.cc
+  sharit_screen_frame.cc
 
   screen_intern.hh
 )
