@@ -725,6 +725,7 @@ static bool blender_hides(const ARegion *region)
 }
 
 static bool native_region_registered(const ARegion *region);
+bool outliner_area_mode_native(const ScrArea *area);
 
 bool frame_drawer_sidebar_native(const int spacetype)
 {
@@ -815,7 +816,7 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
      * below. */
     wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
     wmWindow *win = wm ? wm->windows.first() : nullptr;
-    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr.
+    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
     if (screen && area_role(screen, area) == Role::Drawer) {
       return true;
     }
@@ -828,8 +829,8 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
      * "Blender's Sidebar" opens it, as the 3D view's is. Its header and
      * toolbar are its interface and stay. */
     wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
-    wmWindow *win = wm ? wm->windows.first() : nullptr.
-    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr.
+    wmWindow *win = wm ? wm->windows.first() : nullptr;
+    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
     return screen && frame_main_area(screen) == area && (!g_show_sidebar || blender_hides(region));
   }
   if (type == RGN_TYPE_TOOLS &&
@@ -847,9 +848,9 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
      * toolbar stays. -=S=- (interface, 12-10: decision 40) The Spreadsheet as
      * the main one: its dataset tree, chosen by its header's pickers, the same
      * way. */
-    wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr.
-    wmWindow *win = wm ? wm->windows.first() : nullptr.
-    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr.
+    wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
+    wmWindow *win = wm ? wm->windows.first() : nullptr;
+    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
     /* (editors, 12-07: decision 40) The Video Sequencer and the node editors
      * in the drawer: their canvas's tool control holds the toolbar's tools
      * there too (the clip editor's, its bar's Sidebar button:
@@ -865,9 +866,9 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
      * 12-10) Its header says that line (`k_header_text`'s `file` group), so it
      * goes as the main editor with a native header as well. The Spreadsheet's
      * (its rows and columns): the pane's bar says it (`footer_detail`). */
-    wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr.
-    wmWindow *win = wm ? wm->windows.first() : nullptr.
-    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr.
+    wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
+    wmWindow *win = wm ? wm->windows.first() : nullptr;
+    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
     if (screen && ((g_drawer_header_pt > 0.0f && area_role(screen, area) == Role::Drawer) ||
                    (frame_main_area_picked(screen) && frame_main_area(screen) == area) ||
                    (area->spacetype == SPACE_TEXT && g_main_header_native &&
@@ -884,9 +885,9 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
      * 12-10) The Dope Sheet's, the same: its header's playback groups (the
      * Timeline's, and the `ds_` ones in its other modes,
      * `k_header_dopesheet`). */
-    wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr.
-    wmWindow *win = wm ? wm->windows.first() : nullptr.
-    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr.
+    wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
+    wmWindow *win = wm ? wm->windows.first() : nullptr;
+    const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
     if (screen && ((g_main_header_native && frame_main_area(screen) == area) ||
                    (g_drawer_header_pt > 0.0f && g_drawer_header_native &&
                     area_role(screen, area) == Role::Drawer)))
@@ -899,9 +900,9 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
       /* Native floating groups, the tool column and the dock replace these in
        * the main window's main 3D view (any other 3D view, in the drawer or
        * another window, keeps Blender's own). */
-      wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr.
-      wmWindow *win = wm ? wm->windows.first() : nullptr.
-      const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr.
+      wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
+      wmWindow *win = wm ? wm->windows.first() : nullptr;
+      const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
       if (screen == nullptr || frame_main_area(screen) != area) {
         return false;
       }
