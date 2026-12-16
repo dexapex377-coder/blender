@@ -1644,6 +1644,82 @@ static void gizmo_3d_setup_draw_modal(wmGizmo *axis, const int axis_idx, const i
   }
 }
 
+/**
+ * Android touch: transform hold handler.
+ * Called when a long press (hold) is detected on a transform gizmo.
+ * Initiates the appropriate transform operation based on gizmo type.
+ */
+static wmOperatorStatus gizmo_transform_hold_func(bContext *C,
+                                                  wmGizmo *gz,
+                                                  const wmEvent *event)
+{
+  (void)event; /* Unused. */
+  bToolRef *tref = WM_toolsystem_ref_from_context(C);
+  if (!tref) {
+    return OPERATOR_CANCELLED;
+  }
+
+  ARegion *region = CTX_wm_region(C);
+  wmGizmoMap *gzmap = region->runtime->gizmo_map;
+  wmGizmoGroup *gzgroup = gzmap ? WM_gizmomap_group_find(gzmap, "VIEW3D_GGT_xform_gizmo") :
+                                  nullptr;
+  if (!gzgroup) {
+    return OPERATOR_CANCELLED;
+  }
+
+  PointerRNA gzg_ptr;
+  WM_toolsystem_ref_properties_ensure_from_gizmo_group(tref, gzgroup->type, &gzg_ptr);
+  const int drag_action = RNA_enum_get(&gzg_ptr, "drag_action");
+  const char *op_id = nullptr;
+
+  /* Determine transform operation from gizmo type. */
+  const wmGizmoType *gz_type = gz->type;
+  const char *gz_idname = gz_type ? gz_type->idname : nullptr;
+
+  if (gz_idname) {
+    if (STREQ(gz_idname, "GIZMO_GT_arrow_3d")) {
+      /* Translation arrows. */
+      op_id = "TRANSFORM_OT_translate";
+    }
+    else if (STREQ(gz_idname, "GIZMO_GT_dial_3d")) {
+      /* Rotation dials. */
+      op_id = "TRANSFORM_OT_rotate";
+    }
+    else if (STREQ(gz_idname, "GIZMO_GT_primitive_3d")) {
+      /* Scale primitives. */
+      op_id = "TRANSFORM_OT_resize";
+    }
+  }
+
+  if (!op_id) {
+    /* Fallback to drag_action. */
+    switch (drag_action) {
+      case V3D_GIZMO_SHOW_OBJECT_TRANSLATE:
+        op_id = "TRANSFORM_OT_translate";
+        break;
+      case V3D_GIZMO_SHOW_OBJECT_ROTATE:
+        op_id = "TRANSFORM_OT_rotate";
+        break;
+      case V3D_GIZMO_SHOW_OBJECT_SCALE:
+        op_id = "TRANSFORM_OT_resize";
+        break;
+      default:
+        break;
+    }
+  }
+
+  if (op_id) {
+    wmOperatorType *ot = WM_operatortype_find(op_id, true);
+    PointerRNA op_ptr = WM_operator_properties_create_ptr(ot);
+    RNA_boolean_set(&op_ptr, "release_confirm", true);
+    WM_operator_name_call_ptr(C, ot, wm::OpCallContext::InvokeDefault, &op_ptr, nullptr);
+    WM_operator_properties_free(&op_ptr);
+    return OPERATOR_FINISHED;
+  }
+
+  return OPERATOR_CANCELLED;
+}
+
 static GizmoGroup *gizmogroup_init(wmGizmoGroup *gzgroup)
 {
   GizmoGroup *ggd = MEM_new_zeroed<GizmoGroup>(__func__);
@@ -1660,17 +1736,20 @@ static GizmoGroup *gizmogroup_init(wmGizmoGroup *gzgroup)
 #define GIZMO_NEW_ARROW(v) \
   { \
     ggd->gizmos[v] = WM_gizmo_new_ptr(gzt_arrow, gzgroup, nullptr); \
+    ggd->gizmos[v]->hold_func = gizmo_transform_hold_func; \
   } \
   ((void)0)
 #define GIZMO_NEW_DIAL(v) \
   { \
     ggd->gizmos[v] = WM_gizmo_new_ptr(gzt_dial, gzgroup, nullptr); \
+    ggd->gizmos[v]->hold_func = gizmo_transform_hold_func; \
     WM_gizmo_target_property_def_func(ggd->gizmos[v], "offset", &params); \
   } \
   ((void)0)
 #define GIZMO_NEW_PRIM(v) \
   { \
     ggd->gizmos[v] = WM_gizmo_new_ptr(gzt_prim, gzgroup, nullptr); \
+    ggd->gizmos[v]->hold_func = gizmo_transform_hold_func; \
   } \
   ((void)0)
 
