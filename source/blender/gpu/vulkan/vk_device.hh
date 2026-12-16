@@ -345,6 +345,15 @@ class VKDevice : public NonCopyable {
     return vk_physical_device_properties_;
   }
 
+  /**
+   * True when the physical device is an Imagination PowerVR GPU (vendor ID `0x1010`).
+   *
+   * Those drivers need the extended descriptor pool recovery: they report a full pool as
+   * `VK_ERROR_OUT_OF_DEVICE_MEMORY` and keep handing out sets from an already discarded pool,
+   * which otherwise corrupts rendering after a while.
+   */
+  bool is_imagination_powervr() const;
+
   /** Mobile GPUs commonly lack linear filtering for 32-bit float formats. */
   bool format_supports_linear_filter(VkFormat vk_format) const;
 
