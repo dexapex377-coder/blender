@@ -1239,7 +1239,6 @@ struct UserDef {
   /** Android touch: enable transform hold on gizmo long press. */
   char touch_ui_transform_hold = 1;
 
-  char _pad3[5] = {};
   short edit_studio_light = 0;
   short lookdev_sphere_size = 150;
   short vbotimeout = 120, vbocollectrate = 60;
