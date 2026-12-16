@@ -1439,17 +1439,6 @@ struct UserDef {
   struct WalkNavigation walk_navigation;
   struct XrNavigation xr_navigation;
 
-  /** Which interface the app shows. */
-  UserDef_InterfaceStyle interface_style;
-
-  /** The UI for the user preferences. */
-  UserDef_SpaceData space_data;
-  UserDef_FileSpaceData file_space_data;
-
-  UserDef_TempWinBounds stored_bounds;
-
-  UserDef_Experimental experimental;
-
   /** Interface style: Classic Desktop or Touch. */
   eUserDef_InterfaceStyle interface_style = USER_INTERFACE_STYLE_CLASSIC;
   /** Interface style flags. */
@@ -1458,6 +1447,14 @@ struct UserDef {
                               USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
   /** Work with mode. */
   eUserDef_WorkWith interface_style_work_with = USER_WORK_WITH_FINGERS;
+
+  /** The UI for the user preferences. */
+  UserDef_SpaceData space_data;
+  UserDef_FileSpaceData file_space_data;
+
+  UserDef_TempWinBounds stored_bounds;
+
+  UserDef_Experimental experimental;
 
   /** Runtime data (keep last). */
   UserDef_Runtime runtime;
