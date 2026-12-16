@@ -1853,11 +1853,11 @@ void blo_do_versions_userdef(UserDef *userdef)
 
   /* Interface style (Touch UI) was added after this file version. Default to Classic. */
   if (!USER_VERSION_ATLEAST(503, 32)) {
-    userdef->interface_style.style = USER_INTERFACE_STYLE_CLASSIC;
-    userdef->interface_style.flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
+    userdef->interface_style = USER_INTERFACE_STYLE_CLASSIC;
+    userdef->interface_style_flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
                                     USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
                                     USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
-    userdef->interface_style.work_with = USER_WORK_WITH_FINGERS;
+    userdef->interface_style_work_with = USER_WORK_WITH_FINGERS;
   }
 
   for (bTheme &btheme : userdef->themes) {

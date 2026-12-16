@@ -171,7 +171,7 @@ void frame_set_pixels_per_point(const float scale)
 
 bool frame_active()
 {
-  return U.interface_style.style == USER_INTERFACE_STYLE_TOUCH;
+  return U.interface_style == USER_INTERFACE_STYLE_TOUCH;
 }
 
 static int vert_area(const ScrArea &area)

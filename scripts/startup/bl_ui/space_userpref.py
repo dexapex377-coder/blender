@@ -251,11 +251,11 @@ class USERPREF_PT_interface_display(InterfacePanel, CenterAlignMixIn, Panel):
         col.separator()
 
         col = layout.column(heading="Interface Style", align=True)
-        col.prop(view.interface_style, "style", text="")
+        col.prop(view, "interface_style", text="")
         sub = col.column()
-        sub.active = view.interface_style.style == 'TOUCH'
-        sub.prop(view.interface_style, "hide_puck", text="Hide Puck (Shift/Ctrl/Alt + Quick Menu)")
-        sub.prop(view.interface_style, "hide_undo_redo", text="Hide Undo/Redo Arrows")
+        sub.active = view.interface_style == 'TOUCH'
+        sub.prop(view, "interface_style_hide_puck", text="Hide Puck (Shift/Ctrl/Alt + Quick Menu)")
+        sub.prop(view, "interface_style_hide_undo_redo", text="Hide Undo/Redo Arrows")
 
 
 class USERPREF_PT_interface_text(InterfacePanel, CenterAlignMixIn, Panel):
