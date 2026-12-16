@@ -205,7 +205,7 @@ static void touch_ui_layout(wmWindow *win)
   /* Right group: Scene, Render, Help, Preferences, Dock, Drawer. */
   x = win_w - 8;
   static const int right_icons[] = {ICON_SCENE, ICON_RENDER_STILL, ICON_HELP, ICON_PREFERENCES,
-                                    ICON_OUTLINER_OB, ICON_PROPERTIES, ICON_TIME};
+                                    ICON_OUTLINER, ICON_PROPERTIES, ICON_TIME};
   static const char *right_ops[] = {
       "SCENE_OT_context_set",  /* Scene */
       "WM_OT_render_render",   /* Render */
