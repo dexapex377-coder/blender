@@ -455,15 +455,6 @@ static void do_versions_theme(const UserDef *userdef, bTheme *btheme)
   if (!USER_VERSION_ATLEAST(503, 31)) {
     FROM_DEFAULT_V4_UCHAR(tui.wcol_list_item.item);
   }
-
-  /* Interface style (Touch UI) was added after this file version. Default to Classic. */
-  if (!USER_VERSION_ATLEAST(503, 32)) {
-    userdef->interface_style.style = USER_INTERFACE_STYLE_CLASSIC;
-    userdef->interface_style.flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
-                                    USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
-                                    USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
-    userdef->interface_style.work_with = USER_WORK_WITH_FINGERS;
-  }
   /**
    * Always bump subversion in BKE_blender_version.h when adding versioning
    * code here, and wrap it inside a USER_VERSION_ATLEAST check.
@@ -1859,6 +1850,15 @@ void blo_do_versions_userdef(UserDef *userdef)
    *
    * \note Keep this message at the bottom of the function.
    */
+
+  /* Interface style (Touch UI) was added after this file version. Default to Classic. */
+  if (!USER_VERSION_ATLEAST(503, 32)) {
+    userdef->interface_style.style = USER_INTERFACE_STYLE_CLASSIC;
+    userdef->interface_style.flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
+                                    USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET |
+                                    USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
+    userdef->interface_style.work_with = USER_WORK_WITH_FINGERS;
+  }
 
   for (bTheme &btheme : userdef->themes) {
     do_versions_theme(userdef, &btheme);
