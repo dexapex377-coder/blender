@@ -6591,23 +6591,6 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
       }
       event.val = KM_NOTHING;
 
-      /* Android touch: navigation hold stabilization (similar to iOS finger_reach).
-       * When a navigation gesture is active, use the initial gesture position
-       * to stabilize the event and reduce jitter from finger movement. */
-      if (U.touch_ui_nav_hold && is_one_finger_touch_pan) {
-        wmGesture *gesture = win->runtime->gesture.first();
-        if (gesture && gesture->nav_hold_active) {
-          /* Use the initial gesture position for stabilization. */
-          event.xy[0] = int(gesture->nav_hold_init_pos.x);
-          event.xy[1] = int(gesture->nav_hold_init_pos.y);
-        }
-      }
-
-      if (!is_one_finger_touch_pan) {
-        copy_v2_v2_int(event_state->xy, event.xy);
-      }
-      event.val = KM_NOTHING;
-
       /* The direction is inverted from the device due to system preferences. */
       if (pd->isDirectionInverted) {
         event.flag |= WM_EVENT_SCROLL_INVERT;
@@ -6659,7 +6642,7 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
       break;
     case GHOST_kEventDoubleTap:
       /* Android touch: check user preference for double tap. */
-      if (U.touch_ui_double_tap) {
+      if (U.touch_ui_enabled && U.touch_ui_double_tap) {
         event.type = TOUCH_DOUBLE_TAP;
         event.val = KM_PRESS;
         event.flag |= WM_EVENT_TOUCH;

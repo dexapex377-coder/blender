@@ -3314,7 +3314,7 @@ static void widget_active_color(uiWidgetColors *wcol)
  */
 static bool android_touch_interaction_shown(const WidgetStateInfo *state)
 {
-  if (!state->win || !WM_window_is_touch_interaction(state->win)) {
+  if (!U.touch_ui_enabled || !state->win || !WM_window_is_touch_interaction(state->win)) {
     return false;
   }
   return true;

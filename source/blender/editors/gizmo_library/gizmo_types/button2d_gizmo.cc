@@ -379,26 +379,9 @@ static int gizmo_button2d_test_select(bContext *C, wmGizmo *gz, const int mval[2
     mul_v2_fl(point_local, 1.0f / gz->scale_final);
   }
   /* The 'gz->scale_final' is already applied when projecting. */
-
-#ifdef __ANDROID__
-  /* Android touch: increase selection threshold for finger touch interactions. */
-  float threshold = 1.0f;
-  if (U.touch_ui_gizmo_touch) {
-    wmWindow *win = CTX_wm_window(C);
-    if (win && WM_window_is_touch_interaction(win)) {
-      const float touch_target_px = WM_window_touch_target_px(win);
-      /* Scale touch target to gizmo local space. */
-      threshold = std::max(threshold, touch_target_px * 0.5f / gz->scale_final);
-    }
-  }
-  if (len_squared_v2(point_local) < threshold * threshold) {
-    return 0;
-  }
-#else
   if (len_squared_v2(point_local) < 1.0f) {
     return 0;
   }
-#endif
 
   return -1;
 }

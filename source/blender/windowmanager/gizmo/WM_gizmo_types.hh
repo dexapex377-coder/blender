@@ -243,13 +243,6 @@ struct wmGizmo {
    */
   wmGizmoFnModal custom_modal;
 
-  /**
-   * Android touch: hold handler for long press on gizmo.
-   * Called when a long press (hold) is detected on the gizmo.
-   * Used for transform hold to initiate transform operation.
-   */
-  wmOperatorStatus (*hold_func)(bContext *C, wmGizmo *gz, const wmEvent *event);
-
   /** Pointer back to group this gizmo is in (just for quick access). */
   wmGizmoGroup *parent_gzgroup;
 

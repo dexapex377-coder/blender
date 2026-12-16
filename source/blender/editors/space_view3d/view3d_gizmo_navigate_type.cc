@@ -288,33 +288,16 @@ static void gizmo_axis_draw(const bContext *C, wmGizmo *gz)
   GPU_matrix_pop();
 }
 
-static int gizmo_axis_test_select(bContext *C, wmGizmo *gz, const int mval[2])
+static int gizmo_axis_test_select(bContext * /*C*/, wmGizmo *gz, const int mval[2])
 {
   float point_local[2] = {float(mval[0]), float(mval[1])};
   sub_v2_v2(point_local, gz->matrix_basis[3]);
   mul_v2_fl(point_local, 1.0f / gz->scale_final);
 
   const float len_sq = len_squared_v2(point_local);
-
-#ifdef __ANDROID__
-  /* Android touch: increase selection threshold for finger touch interactions. */
-  float outer_threshold = 1.0f;
-  if (U.touch_ui_gizmo_touch) {
-    wmWindow *win = CTX_wm_window(C);
-    if (win && WM_window_is_touch_interaction(win)) {
-      const float touch_target_px = WM_window_touch_target_px(win);
-      /* Scale touch target to gizmo local space. */
-      outer_threshold = std::max(outer_threshold, touch_target_px * 0.5f / gz->scale_final);
-    }
-  }
-  if (len_sq > outer_threshold * outer_threshold) {
-    return -1;
-  }
-#else
   if (len_sq > 1.0) {
     return -1;
   }
-#endif
 
   int part_best = -1;
   int part_index = 1;

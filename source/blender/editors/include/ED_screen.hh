@@ -347,6 +347,10 @@ void ED_screens_init(bContext *C, Main *bmain, wmWindowManager *wm);
  */
 void ED_screen_draw_edges(wmWindow *win);
 /**
+ * The editor a finger is moving (drawn lifted, with a glass card), or nullptr.
+ */
+const ScrArea *ED_screen_touch_moving_area();
+/**
  * Move a press that landed near an editor border onto it, for input that cannot be precise.
  *
  * Returns true when  xy was moved. Only presses in the main region of an editor are considered,

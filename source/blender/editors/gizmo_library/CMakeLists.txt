@@ -19,7 +19,6 @@ set(SRC
   gizmo_library_intern.hh
   gizmo_library_presets.cc
   gizmo_library_utils.cc
-  gizmo_touch.cc
   geometry/geom_arrow_gizmo.cc
   geometry/geom_cube_gizmo.cc
   geometry/geom_dial_gizmo.cc

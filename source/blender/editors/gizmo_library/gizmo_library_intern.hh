@@ -18,7 +18,6 @@ struct IDProperty;
 struct bContext;
 struct wmGizmo;
 struct wmGizmoProperty;
-struct wmWindow;
 
 #define DIAL_RESOLUTION 48
 
@@ -32,9 +31,6 @@ static inline float WM_gizmo_select_bias(bool select)
 {
   return select ? WM_GIZMO_SELECT_BIAS * UI_SCALE_FAC : 0.0f;
 }
-
-/* Android touch: forward declaration for touch-aware select bias. */
-float WM_gizmo_select_bias_touch(const bContext *C, bool select);
 
 /**
  * Data for common interactions. Used in `gizmo_library_utils.cc` functions.

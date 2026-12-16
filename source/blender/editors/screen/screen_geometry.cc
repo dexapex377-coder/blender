@@ -107,7 +107,7 @@ ScrEdge *screen_geom_area_map_find_active_scredge(
 
 bool ED_screen_edge_snap_for_touch(wmWindow *win, int xy[2])
 {
-  if (U.app_flag & USER_APP_LOCK_EDGE_RESIZE) {
+  if ((U.app_flag & USER_APP_LOCK_EDGE_RESIZE) || !U.touch_ui_enabled) {
     return false;
   }
   const bScreen *screen = WM_window_get_active_screen(win);
@@ -185,7 +185,9 @@ ScrEdge *screen_geom_find_active_scredge(const wmWindow *win,
  */
 ScrEdge *ED_screen_finger_edge(const wmWindow *win, const bScreen *screen, int x, int y, int drag_axis)
 {
-  if ((U.app_flag & USER_APP_LOCK_EDGE_RESIZE) || win == nullptr || screen == nullptr) {
+  if ((U.app_flag & USER_APP_LOCK_EDGE_RESIZE) || !U.touch_ui_enabled || win == nullptr ||
+      screen == nullptr)
+  {
     return nullptr;
   }
 

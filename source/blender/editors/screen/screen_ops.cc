@@ -110,6 +110,15 @@ static bool g_area_dock_only = false;
 static bool g_area_move_finger_drag = false;
 static int g_area_move_finger_drag_axis = 0;  /* 1=vertical, 2=horizontal */
 
+/* Android touch: the editor a finger picked up to move (drawn lifted, see
+ * #ED_screen_touch_moving_area). */
+static const ScrArea *g_touch_moving_area = nullptr;
+
+const ScrArea *ED_screen_touch_moving_area()
+{
+  return g_touch_moving_area;
+}
+
 static wmOperatorStatus start_playback(bContext *C, int sync, int mode);
 static void stop_playback(bContext *C);
 
@@ -1359,7 +1368,8 @@ static wmOperatorStatus actionzone_invoke(bContext *C, wmOperator *op, const wmE
   /* Android touch: detect finger drag for area/region edge handling. */
 #ifdef __ANDROID__
   const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
-                               event->tablet.active == EVT_TABLET_NONE;
+                               event->tablet.active == EVT_TABLET_NONE &&
+                               U.touch_ui_enabled;
   const bool is_finger_drag = is_finger_touch && (event->val == KM_PRESS_DRAG);
 
   g_azone_finger_drag = is_finger_drag;
@@ -2670,7 +2680,8 @@ static wmOperatorStatus area_move_invoke(bContext *C, wmOperator *op, const wmEv
 #ifdef __ANDROID__
   /* Android touch: detect finger drag for edge handling. */
   const bool is_finger_touch = (event->flag & WM_EVENT_TOUCH) != 0 &&
-                               event->tablet.active == EVT_TABLET_NONE;
+                               event->tablet.active == EVT_TABLET_NONE &&
+                               U.touch_ui_enabled;
   g_area_move_finger_drag = is_finger_touch && (event->val == KM_PRESS);
   g_area_move_finger_drag_axis = 0;
   if (g_area_move_finger_drag) {
@@ -4894,6 +4905,10 @@ static void area_join_dock_cb_window(sAreaJoinData *jd, wmOperator *op)
 /* return false: init failed */
 static bool area_join_init(bContext *C, wmOperator *op, ScrArea *sa1, ScrArea *sa2)
 {
+#ifdef __ANDROID__
+  g_touch_moving_area = nullptr;
+#endif
+
   if (sa1 == nullptr && sa2 == nullptr) {
     /* Get areas from cursor location if not specified. */
     PropertyRNA *prop;
@@ -4926,6 +4941,7 @@ static bool area_join_init(bContext *C, wmOperator *op, ScrArea *sa1, ScrArea *s
   jd->end_time = jd->start_time + AREA_DOCK_FADEIN;
 
   op->customdata = jd;
+
   return true;
 }
 
@@ -4976,6 +4992,10 @@ static bool area_join_apply(bContext *C, wmOperator *op)
 /* finish operation */
 static void area_join_exit(bContext *C, wmOperator *op)
 {
+#ifdef __ANDROID__
+  g_touch_moving_area = nullptr;
+#endif
+
   sAreaJoinData *jd = static_cast<sAreaJoinData *>(op->customdata);
 
   if (jd) {
@@ -5041,6 +5061,13 @@ static wmOperatorStatus area_join_invoke(bContext *C, wmOperator *op, const wmEv
     sAreaJoinData *jd = static_cast<sAreaJoinData *>(op->customdata);
     jd->start_x = sad->x;
     jd->start_y = sad->y;
+#ifdef __ANDROID__
+    /* Android touch: a finger that picked an editor up draws it lifted as a glass card. */
+    if (g_area_dock_only && CTX_wm_window(C)->runtime->cursor_is_touch) {
+      g_touch_moving_area = jd->sa1;
+    }
+    g_area_dock_only = false;
+#endif
     jd->draw_callback = WM_draw_cb_activate(CTX_wm_window(C), area_join_draw_cb, op);
 
     WM_event_add_modal_handler(C, op);

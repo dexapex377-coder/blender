@@ -5626,24 +5626,9 @@ static void rna_def_userdef_view(BlenderRNA *brna)
   RNA_def_property_ui_text(prop, "Hit Slop", "Expand button touch targets for easier finger interaction");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
-  prop = RNA_def_property(srna, "touch_ui_gizmo_touch", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_gizmo_touch");
-  RNA_def_property_ui_text(prop, "Gizmo Touch", "Increase gizmo selection area for finger touch");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
   prop = RNA_def_property(srna, "touch_ui_double_tap", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_double_tap");
   RNA_def_property_ui_text(prop, "Double Tap", "Double tap to frame all in editors");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
-  prop = RNA_def_property(srna, "touch_ui_nav_hold", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_nav_hold");
-  RNA_def_property_ui_text(prop, "Navigation Hold", "Stabilize navigation gestures using initial touch position");
-  RNA_def_property_update(prop, 0, "rna_userdef_update");
-
-  prop = RNA_def_property(srna, "touch_ui_transform_hold", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_sdna(prop, nullptr, "touch_ui_transform_hold");
-  RNA_def_property_ui_text(prop, "Transform Hold", "Long press on gizmo to start transform operation");
   RNA_def_property_update(prop, 0, "rna_userdef_update");
 
   /* Lookdev */

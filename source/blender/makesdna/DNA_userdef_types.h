@@ -1226,19 +1226,7 @@ struct UserDef {
   /** Navigate gizmo size. */
   char gizmo_size_navigate_v3d = 80;
 
-  /** Android touch: enable touch UI adaptations. */
-  char touch_ui_enabled = 1;
-  /** Android touch: enable hit slop (expanded button targets). */
-  char touch_ui_hit_slop = 1;
-  /** Android touch: enable gizmo touch adaptations. */
-  char touch_ui_gizmo_touch = 1;
-  /** Android touch: enable double tap to frame all. */
-  char touch_ui_double_tap = 1;
-  /** Android touch: enable navigation hold stabilization. */
-  char touch_ui_nav_hold = 1;
-  /** Android touch: enable transform hold on gizmo long press. */
-  char touch_ui_transform_hold = 1;
-
+  char _pad3[5] = {};
   short edit_studio_light = 0;
   short lookdev_sphere_size = 150;
   short vbotimeout = 120, vbocollectrate = 60;
@@ -1422,6 +1410,14 @@ struct UserDef {
   UserDef_TempWinBounds stored_bounds;
 
   UserDef_Experimental experimental;
+
+  /** Android touch: enable touch UI adaptations. */
+  char touch_ui_enabled = 1;
+  /** Android touch: enable hit slop (expanded button targets). */
+  char touch_ui_hit_slop = 1;
+  /** Android touch: enable double tap to frame all. */
+  char touch_ui_double_tap = 1;
+  char _pad_touch[5] = {};
 
   /** Runtime data (keep last). */
   UserDef_Runtime runtime;

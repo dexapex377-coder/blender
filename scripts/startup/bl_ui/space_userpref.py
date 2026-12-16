@@ -1099,10 +1099,7 @@ class USERPREF_PT_viewport_display(ViewportPanel, CenterAlignMixIn, Panel):
         subcol = col.column()
         subcol.active = view.touch_ui_enabled
         subcol.prop(view, "touch_ui_hit_slop", text="Hit Slop (Expanded Button Targets)")
-        subcol.prop(view, "touch_ui_gizmo_touch", text="Gizmo Touch (Larger Selection Area)")
         subcol.prop(view, "touch_ui_double_tap", text="Double Tap to Frame All")
-        subcol.prop(view, "touch_ui_nav_hold", text="Navigation Hold Stabilization")
-        subcol.prop(view, "touch_ui_transform_hold", text="Transform Hold on Gizmo Long Press")
 
         col.separator()
 

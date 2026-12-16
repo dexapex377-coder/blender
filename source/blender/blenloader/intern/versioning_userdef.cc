@@ -853,6 +853,14 @@ void blo_do_versions_userdef(UserDef *userdef)
     userdef->gizmo_size = 75;
     userdef->gizmo_flag |= USER_GIZMO_DRAW;
   }
+
+  /* Android touch UI preferences were added after this file version: enable them by default so
+   * existing preferences keep the touch adaptations they had before the toggles existed. */
+  if (!USER_VERSION_ATLEAST(503, 32)) {
+    userdef->touch_ui_enabled = 1;
+    userdef->touch_ui_hit_slop = 1;
+    userdef->touch_ui_double_tap = 1;
+  }
   if (userdef->pad_rot_angle == 0.0f) {
     userdef->pad_rot_angle = 15.0f;
   }

@@ -356,7 +356,7 @@ static Button *button_find_touch_slop(const ARegion *region,
                                       const void *find_custom_data)
 {
   /* Check user preference for hit slop. */
-  if (!U.touch_ui_hit_slop) {
+  if (!U.touch_ui_enabled || !U.touch_ui_hit_slop) {
     return nullptr;
   }
 
