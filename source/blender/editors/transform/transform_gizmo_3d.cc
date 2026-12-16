@@ -42,6 +42,7 @@
 
 #include "WM_api.hh"
 #include "WM_message.hh"
+#include "WM_toolsystem.hh"
 
 #include "ED_armature.hh"
 #include "ED_curves.hh"
