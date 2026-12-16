@@ -848,9 +848,6 @@ struct bUserExtensionRepo {
   char _pad0[6] = {};
 };
 
-char _pad0[6] = {};
-};
-
 
 /** #UserDef_InterfaceStyle.style */
 enum eUserDef_InterfaceStyle : char {
