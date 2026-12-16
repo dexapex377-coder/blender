@@ -20,6 +20,9 @@
 #include "BLI_listbase_iterator.hh"
 #include "BLI_listbase.hh"
 #include "BLI_rect.hh"
+#include <cstdio>
+#include <cstring>
+#include <sys/stat.h>
 #include "BLI_time.hh"
 #include "BLI_vector.hh"
 
