@@ -6699,6 +6699,18 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
         if (blender::wm::touch::touch_ui_click(C, event.xy)) {
           break;
         }
+        if (blender::wm::touch::touch_puck_event(C, win, event.xy, true)) {
+          break;
+        }
+      }
+
+      /* Touch UI: handle Puck button release. */
+      if (type == GHOST_kEventButtonUp && bd->is_touch &&
+          bd->button == GHOST_kButtonMaskLeft && event.tablet.active == EVT_TABLET_NONE)
+      {
+        if (blender::wm::touch::touch_puck_event(C, win, event.xy, false)) {
+          break;
+        }
       }
 
       wm_eventemulation(&event, false);

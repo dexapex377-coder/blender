@@ -67,6 +67,7 @@
 #include "wm_draw.hh"
 #include "wm_event_system.hh"
 #include "wm_modifier_wheel.hh"
+#include "wm_touch_puck.hh"
 #include "wm_touch_ui.hh"
 #include "wm_surface.hh"
 #include "wm_window.hh"
@@ -1260,6 +1261,9 @@ static void wm_draw_window_onscreen(bContext *C, wmWindow *win, int view)
 
   /* Touch UI: top bar and floating header groups over the main 3D view. */
   blender::wm::touch::touch_ui_draw(C, win);
+
+  /* Touch UI: Puck (Shift/Ctrl/Alt + Quick Menu + stick). */
+  blender::wm::touch::touch_puck_draw(C, win);
 
   if (wm_software_cursor_needed()) {
     GrabState grab_state;
