@@ -29,6 +29,7 @@
 #include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
+#include <string>
 
 #include "GPU_immediate.hh"
 #include "GPU_immediate_util.hh"
@@ -201,20 +202,28 @@ static void touch_ui_layout(wmWindow *win)
   btn.opname = "SCREEN_OT_workspace_set";
   g_buttons.append(btn);
 
-  /* Right group: Scene, Render, Help, Preferences. */
+  /* Right group: Scene, Render, Help, Preferences, Dock, Drawer. */
   x = win_w - 8;
-  static const int right_icons[] = {ICON_SCENE, ICON_RENDER_STILL, ICON_HELP, ICON_PREFERENCES};
+  static const int right_icons[] = {ICON_SCENE, ICON_RENDER_STILL, ICON_HELP, ICON_PREFERENCES,
+                                    ICON_OUTLINER_OB, ICON_PROPERTIES, ICON_TIME};
   static const char *right_ops[] = {
       "SCENE_OT_context_set",  /* Scene */
       "WM_OT_render_render",   /* Render */
       "WM_MT_button_context_menu",  /* Help */
       "WM_OT_userpref_show",   /* Preferences */
+      nullptr,                 /* Dock Outliner toggle */
+      nullptr,                 /* Dock Properties toggle */
+      nullptr,                 /* Drawer toggle */
   };
   for (int i = 0; i < ARRAY_SIZE(right_icons); i++) {
     TouchButton btn;
     BLI_rcti_init(&btn.rect, x - bs, x, top_bar_height, top_bar_height - bs);
     btn.icon = right_icons[i];
     btn.opname = right_ops[i];
+    /* Mark dock/drawer toggle buttons. */
+    if (i == 4) btn.label = "Dock Outliner";
+    if (i == 5) btn.label = "Dock Properties";
+    if (i == 6) btn.label = "Drawer";
     g_buttons.append(btn);
     x -= bs + gap;
   }
@@ -371,6 +380,21 @@ bool touch_ui_click(bContext *C, const int xy[2])
   }
 
   const TouchButton &btn = g_buttons[idx];
+
+  /* Dock/drawer toggle buttons (no operator). */
+  if (btn.opname == nullptr) {
+    if (btn.label && std::string(btn.label) == "Dock Outliner") {
+      ed::touch::frame_dock_part_set(SPACE_OUTLINER, !ed::touch::frame_dock_part_open(SPACE_OUTLINER));
+    }
+    else if (btn.label && std::string(btn.label) == "Dock Properties") {
+      ed::touch::frame_dock_part_set(SPACE_PROPERTIES, !ed::touch::frame_dock_part_open(SPACE_PROPERTIES));
+    }
+    else if (btn.label && std::string(btn.label) == "Drawer") {
+      ed::touch::frame_drawer_set(!ed::touch::frame_drawer_open());
+    }
+    return true;
+  }
+
   touch_invoke_operator(C, btn.opname);
   return true;
 }
