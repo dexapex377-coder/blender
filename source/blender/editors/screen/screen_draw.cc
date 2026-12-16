@@ -29,6 +29,8 @@
 
 #include "BLT_translation.hh"
 
+#include "ED_sharit_frame.hh"
+
 #include "WM_api.hh"
 
 #include "UI_interface.hh"

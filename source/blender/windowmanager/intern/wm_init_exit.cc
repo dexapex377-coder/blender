@@ -77,6 +77,8 @@
 
 #include "RNA_define.hh"
 
+#include "ED_sharit_frame.hh"
+
 #include "WM_api.hh"
 #include "WM_keymap.hh"
 #include "WM_message.hh"
