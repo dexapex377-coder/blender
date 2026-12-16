@@ -1529,6 +1529,28 @@ void frame_visible_rect(const ARegion *region, rcti *rect)
   }
 }
 
+void frame_overlap_rect(const ScrArea *area, rcti *rect)
+{
+  if (!frame_active() || area == nullptr || rect == nullptr) {
+    return;
+  }
+  wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
+  wmWindow *win = wm ? wm->windows.first() : nullptr;
+  const bScreen *screen = win ? WM_window_get_active_screen(win) : nullptr;
+  if (!screen || frame_main_area(screen) != area || area->spacetype != SPACE_VIEW3D) {
+    return;
+  }
+  /* Keep inside the native chrome. */
+  const float s = g_pixels_per_point;
+  rect->ymin = std::max(rect->ymin, int(std::max(g_chrome.top, 64.0f) * s));
+  if (g_chrome.left > 0.0f) {
+    rect->xmin = std::max(rect->xmin, int(g_chrome.left * s) + int(10.0f * s));
+  }
+  if (g_chrome.right_x > 0.0f) {
+    rect->xmax = std::min(rect->xmax, int(g_chrome.right_x * s) - int(10.0f * s));
+  }
+}
+
 void frame_draw_gaps(wmWindow *win)
 {
   if (!frame_active()) {
