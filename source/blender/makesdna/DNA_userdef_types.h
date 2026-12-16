@@ -1227,17 +1227,17 @@ struct UserDef {
   char gizmo_size_navigate_v3d = 80;
 
   /** Android touch: enable touch UI adaptations. */
-  bool touch_ui_enabled = true;
+  char touch_ui_enabled = 1;
   /** Android touch: enable hit slop (expanded button targets). */
-  bool touch_ui_hit_slop = true;
+  char touch_ui_hit_slop = 1;
   /** Android touch: enable gizmo touch adaptations. */
-  bool touch_ui_gizmo_touch = true;
+  char touch_ui_gizmo_touch = 1;
   /** Android touch: enable double tap to frame all. */
-  bool touch_ui_double_tap = true;
+  char touch_ui_double_tap = 1;
   /** Android touch: enable navigation hold stabilization. */
-  bool touch_ui_nav_hold = true;
+  char touch_ui_nav_hold = 1;
   /** Android touch: enable transform hold on gizmo long press. */
-  bool touch_ui_transform_hold = true;
+  char touch_ui_transform_hold = 1;
 
   char _pad3[5] = {};
   short edit_studio_light = 0;
