@@ -91,6 +91,7 @@
 #include "wm_modifier_wheel.hh"
 #include "wm_surface.hh"
 #include "wm_window.hh"
+#include "wm_touch_ui.hh"
 #include "wm_window_private.hh"
 
 #include "DEG_depsgraph.hh"
@@ -6689,6 +6690,16 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
         ED_screen_edge_snap_for_touch(win, event.xy);
       }
 #endif
+
+      /* Touch UI: intercept clicks on top bar / floating buttons so they invoke operators
+       * instead of being treated as 3D view navigation or selection. */
+      if (type == GHOST_kEventButtonDown && bd->is_touch &&
+          bd->button == GHOST_kButtonMaskLeft && event.tablet.active == EVT_TABLET_NONE)
+      {
+        if (blender::wm::touch::touch_ui_click(C, event.xy)) {
+          break;
+        }
+      }
 
       wm_eventemulation(&event, false);
       wm_event_state_update_and_click_set(&event,
