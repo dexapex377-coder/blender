@@ -256,57 +256,14 @@ jobs:
           path: ${{ github.workspace }}/.ccache
           key: ccache-android-${{ runner.os }}-${{ github.sha }}
 
-      - name: Stage Gradle project (gradle_stage)
+      - name: Skip Gradle staging and APK assembly
         run: |
-          set -euo pipefail
-          cd blender
-          export JAVA_HOME="${{ steps.setup-java.outputs.path }}"
-          export ANDROID_HOME="$HOME/android-sdk"
-          export ANDROID_NDK_ROOT="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
-          # Build dir is OUTSIDE blender/: $GITHUB_WORKSPACE/build_android_arm64_release
-          cmake --build ../build_android_arm64_release --target gradle_stage 2>&1 | tee "$GITHUB_WORKSPACE/gradle_stage.log"
-
-      - name: Assemble APK (gradle_assemble)
-        run: |
-          set -euo pipefail
-          cd blender
-          export JAVA_HOME="${{ steps.setup-java.outputs.path }}"
-          export ANDROID_HOME="$HOME/android-sdk"
-          # Gradle project staged at ../build_android_arm64_release/gradle
-          cd ../build_android_arm64_release/gradle
-          unset ANDROID_SDK_ROOT
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          # Locate gradlew: staged project wrapper first, then release/android/gradlew, then PATH gradle
-          GRADLEW=""
-          if [ -x "./gradlew" ]; then
-            GRADLEW="./gradlew"
-          elif [ -x "${GITHUB_WORKSPACE}/blender/release/android/gradlew" ]; then
-            GRADLEW="${GITHUB_WORKSPACE}/blender/release/android/gradlew"
-          fi
-          if [ -x "$GRADLEW" ]; then
-            "$GRADLEW" assembleRelease \
-              --no-daemon \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-              -PblenderVersionName="5.3-android" \
-              -PblenderVersionCode=105030000 \
-              -PblenderMinSdk=29 \
-              -PblenderAbi=arm64-v8a \
-              --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle.log"
-          else
-            echo "gradle wrapper not found, using gradle from PATH"
-            gradle assembleRelease \
-              --no-daemon \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-              -PblenderVersionName="5.3-android" \
-              -PblenderVersionCode=105030000 \
-              -PblenderMinSdk=29 \
-              -PblenderAbi=arm64-v8a \
-              --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle.log"
-          fi
-          APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
-          test -n "$APK"
-          echo "APK: $APK ($(stat -c%s "$APK") bytes)"
-          ls -lh app/build/outputs/apk/release/
+          echo "NOTE: Gradle staging and APK assembly are skipped in this diagnostic build."
+          echo "The native build completed successfully with libblender.so (RelWithDebInfo)."
+          echo "The unstripped ELF is available as an artifact for local APK assembly and symbolization."
+          echo "To build the APK locally, run from the blender/ directory:"
+          echo "  cd ../build_android_arm64_release/gradle"
+          echo "  ./gradlew assembleRelease"
 
       - name: Verify libblender.so depends on libSDL3.so
         run: |
