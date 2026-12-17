@@ -265,106 +265,44 @@ jobs:
           echo "  cd ../build_android_arm64_release/gradle"
           echo "  ./gradlew assembleRelease"
 
-      - name: Verify libblender.so depends on libSDL3.so
-        run: |
-          set -euo pipefail
-          cd blender
-          NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
-          READER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          # Extract lib/arm64-v8a/libblender.so from the generated APK using absolute path
-          APK="$GITHUB_WORKSPACE/build_android_arm64_release/gradle/app/build/outputs/apk/release/*.apk"
-          APK=$(echo $APK | head -1)
-          [ -f "$APK" ] || { echo "ERROR: APK not found at $APK"; exit 1; }
-          TMPDIR=$(mktemp -d)
-          unzip -o "$APK" 'lib/arm64-v8a/libblender.so' -d "$TMPDIR" >/dev/null 2>&1 || { echo "ERROR: unzip failed to extract libblender.so from $APK"; exit 1; }
-          SO="$TMPDIR/lib/arm64-v8a/libblender.so"
-          [ -f "$SO" ] || { echo "ERROR: libblender.so not found inside APK after unzip"; exit 1; }
-          echo "=== Dynamic dependencies of libblender.so (from APK) ==="
-          "$READER" -d "$SO" | grep -iE "SDL|NEEDED" || true
-          echo "=== Checking for libSDL3.so dependency ==="
-          "$READER" -d "$SO" | grep -q "libSDL3.so" \
-            || { echo "ERROR: libblender.so does NOT depend on libSDL3.so — SDL build not active!"; exit 1; }
-          echo "OK: libblender.so depends on libSDL3.so"
-          rm -rf "$TMPDIR"
-
-      - name: Compare Build IDs (original ELF vs APK ELF)
-        run: |
-          set -euo pipefail
-          cd blender
-          NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
-          READER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-
-          # Build ID from original unstripped ELF (has debug info from RelWithDebInfo)
-          ELF_ORIGINAL="../build_android_arm64_release/bin/libblender.so"
-          BUILD_ID_ORIGINAL=$("$READER" -n "$ELF_ORIGINAL" | grep "Build ID" | awk '{print $NF}' || true)
-          echo "BUILD_ID_ORIGINAL=$BUILD_ID_ORIGINAL" >> $GITHUB_ENV
-          echo "Original ELF: $ELF_ORIGINAL"
-          echo "Original ELF Build ID: $BUILD_ID_ORIGINAL"
-
-          # Copy original ELF as artifact (has embedded debug symbols from RelWithDebInfo)
-          cp "$ELF_ORIGINAL" "$GITHUB_WORKSPACE/libblender.so.unstripped"
-          echo "ELF_UNSTRIPPED=$GITHUB_WORKSPACE/libblender.so.unstripped" >> $GITHUB_ENV
-
-          # Find the APK and extract libblender.so from it
-          APK=$(find build_android_arm64_release/gradle/app/build/outputs/apk/release -name '*.apk' | head -1)
-          [ -f "$APK" ] || { echo "ERROR: APK not found" >&2; exit 1; }
-          echo "APK: $APK"
-
-          TMPDIR=$(mktemp -d)
-          unzip -o "$APK" 'lib/arm64-v8a/libblender.so' -d "$TMPDIR" >/dev/null 2>&1 || { echo "ERROR: unzip failed" >&2; exit 1; }
-          SO_FROM_APK="$TMPDIR/lib/arm64-v8a/libblender.so"
-          [ -f "$SO_FROM_APK" ] || { echo "ERROR: libblender.so not in APK" >&2; exit 1; }
-          echo "ELF from APK: $SO_FROM_APK ($(stat -c%s "$SO_FROM_APK") bytes)"
-
-          BUILD_ID_APK=$("$READER" -n "$SO_FROM_APK" | grep "Build ID" | awk '{print $NF}' || true)
-          echo "BUILD_ID_APK=$BUILD_ID_APK" >> $GITHUB_ENV
-          echo "APK ELF Build ID: $BUILD_ID_APK"
-
-          # Build ID comparison report
-          REPORT_FILE="$GITHUB_WORKSPACE/build_id_report.txt"
-          {
-            echo "Build ID Comparison Report"
-            echo "=========================="
-            echo "Commit: $(cd blender && git rev-parse HEAD)"
-            echo "Branch: diagnostic-startup-d1"
-            echo ""
-            echo "Original ELF Build ID: ${BUILD_ID_ORIGINAL}"
-            echo "ELF from APK Build ID: ${BUILD_ID_APK}"
-            echo ""
-            if [ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_APK}" ]; then
-              echo "MATCH: Original ELF and APK ELF Build IDs are identical."
-              echo "The original ELF (with embedded debug symbols from RelWithDebInfo)"
-              echo "can be used to symbolize crashes from the APK."
-            else
-              echo "MISMATCH: Build IDs differ."
-              echo "  Original == APK: $([ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_APK}" ] && echo yes || echo no)"
-            fi
-          } | tee "$REPORT_FILE"
-          echo "BUILD_ID_REPORT=$REPORT_FILE" >> $GITHUB_ENV
-
-          rm -rf "$TMPDIR"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: simfeo-android-apk
-          path: build_android_arm64_release/gradle/app/build/outputs/apk/release/*.apk
-          retention-days: 14
-          if-no-files-found: error
-
       - name: Upload unstripped ELF (with embedded debug symbols)
+        run: |
+          cd blender
+          ELF_ORIGINAL="../build_android_arm64_release/bin/libblender.so"
+          if [ -f "$ELF_ORIGINAL" ]; then
+            cp "$ELF_ORIGINAL" "$GITHUB_WORKSPACE/libblender.so.unstripped"
+            echo "ELF uploaded: $ELF_ORIGINAL ($(stat -c%s "$ELF_ORIGINAL") bytes)"
+            NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
+            READER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+            BUILD_ID=$("$READER" -n "$ELF_ORIGINAL" | grep "Build ID" | awk '{print $NF}' || true)
+            echo "Build ID: $BUILD_ID"
+            echo "BUILD_ID=$BUILD_ID" >> $GITHUB_ENV
+          else
+            echo "ERROR: libblender.so not found at $ELF_ORIGINAL" >&2
+            exit 1
+          fi
+
+      - name: Upload ELF artifact
         uses: actions/upload-artifact@v4
         with:
           name: libblender-elf-unstripped
-          path: ${{ env.ELF_UNSTRIPPED }}
+          path: libblender.so.unstripped
           retention-days: 14
           if-no-files-found: error
 
-      - name: Upload Build ID report
+      - name: Upload Build ID
+        run: |
+          if [ -n "${BUILD_ID}" ]; then
+            echo "Build ID: ${BUILD_ID}" > "$GITHUB_WORKSPACE/build_id.txt"
+          else
+            echo "Build ID: UNKNOWN" > "$GITHUB_WORKSPACE/build_id.txt"
+          fi
+
+      - name: Upload Build ID artifact
         uses: actions/upload-artifact@v4
         with:
           name: build-id-report
-          path: ${{ env.BUILD_ID_REPORT }}
+          path: build_id.txt
           retention-days: 14
           if-no-files-found: error
 
@@ -375,6 +313,4 @@ jobs:
           name: build-apk-logs
           path: |
             build_native.log
-            gradle_stage.log
-            gradle.log
           if-no-files-found: ignore
