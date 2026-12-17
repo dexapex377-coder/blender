@@ -147,7 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y gcc-14 g++-14 ninja-build ccache pkg-config python3-dev patchelf cmake autoconf automake libtool binutils
+          sudo apt-get install -y gcc-14 g++-14 ninja-build ccache pkg-config python3-dev patchelf cmake autoconf automake libtool
           gcc-14 --version | head -1
           cmake --version | head -1
           ninja --version
@@ -248,60 +248,6 @@ jobs:
           cd blender
           grep -E "not found, disabling" "$GITHUB_WORKSPACE/build_native.log" || echo "(no features disabled by missing deps)"
 
-      - name: Locate and extract debug symbols from libblender.so
-        run: |
-          set -euo pipefail
-          cd blender
-          BUILD_DIR="../build_android_arm64_release"
-          echo "Looking for libblender.so in $BUILD_DIR (from $(pwd))..."
-          ls -la "$BUILD_DIR/bin/" 2>/dev/null || echo "bin/ directory not found or empty"
-          # Check for objcopy/llvm-objcopy availability
-          echo "Checking objcopy availability:"
-          which objcopy || echo "objcopy not found in PATH"
-          which llvm-objcopy || echo "llvm-objcopy not found in PATH"
-          NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
-          LLVM_OBJCOPY="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy"
-          [ -x "$LLVM_OBJCOPY" ] && echo "llvm-objcopy found at $LLVM_OBJCOPY" || echo "llvm-objcopy not found at $LLVM_OBJCOPY"
-          # Find the original unstripped libblender.so ELF
-          ELF_ORIGINAL=$(find "$BUILD_DIR" -name 'libblender.so' -type f 2>/dev/null | head -1)
-          if [ -z "$ELF_ORIGINAL" ]; then
-            echo "ERROR: libblender.so ELF not found in $BUILD_DIR" >&2
-            echo "Contents of $BUILD_DIR:" >&2
-            ls -laR "$BUILD_DIR" 2>/dev/null | head -80 >&2 || true
-            exit 1
-          fi
-          echo "ELF_ORIGINAL_PATH=$ELF_ORIGINAL" >> $GITHUB_ENV
-          echo "Original ELF: $ELF_ORIGINAL ($(stat -c%s "$ELF_ORIGINAL") bytes)"
-
-          # Extract Build ID from original ELF
-          NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
-          READER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          BUILD_ID_ORIGINAL=$("$READER" -n "$ELF_ORIGINAL" | grep "Build ID" | awk '{print $NF}' || true)
-          if [ -z "$BUILD_ID_ORIGINAL" ]; then
-            echo "WARNING: Could not read Build ID from original ELF" >&2
-            BUILD_ID_ORIGINAL="UNKNOWN"
-          fi
-          echo "BUILD_ID_ORIGINAL=$BUILD_ID_ORIGINAL" >> $GITHUB_ENV
-          echo "Original ELF Build ID: $BUILD_ID_ORIGINAL"
-
-          # Extract separate debug symbols using objcopy
-          SYMBOLS_FILE="$GITHUB_WORKSPACE/libblender.so.debug"
-          if command -v objcopy >/dev/null 2>&1; then
-            objcopy --only-keep-debug "$ELF_ORIGINAL" "$SYMBOLS_FILE"
-            echo "Symbols extracted with objcopy: $SYMBOLS_FILE ($(stat -c%s "$SYMBOLS_FILE") bytes)"
-          else
-            echo "WARNING: objcopy not found, trying llvm-objcopy from NDK"
-            LLVM_OBJCOPY="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy"
-            if [ -x "$LLVM_OBJCOPY" ]; then
-              "$LLVM_OBJCOPY" --only-keep-debug "$ELF_ORIGINAL" "$SYMBOLS_FILE"
-              echo "Symbols extracted with llvm-objcopy: $SYMBOLS_FILE ($(stat -c%s "$SYMBOLS_FILE") bytes)"
-            else
-              echo "ERROR: Neither objcopy nor llvm-objcopy found" >&2
-              exit 1
-            fi
-          fi
-          echo "SYMBOLS_FILE=$SYMBOLS_FILE" >> $GITHUB_ENV
-
       - name: Save ccache (also on failure)
         if: always()
         continue-on-error: true
@@ -384,40 +330,38 @@ jobs:
           echo "OK: libblender.so depends on libSDL3.so"
           rm -rf "$TMPDIR"
 
-      - name: Extract libblender.so from APK and compare Build IDs
+      - name: Compare Build IDs (original ELF vs APK ELF)
         run: |
           set -euo pipefail
           cd blender
           NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
           READER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 
-          # Find the APK
+          # Build ID from original unstripped ELF (has debug info from RelWithDebInfo)
+          ELF_ORIGINAL="../build_android_arm64_release/bin/libblender.so"
+          BUILD_ID_ORIGINAL=$("$READER" -n "$ELF_ORIGINAL" | grep "Build ID" | awk '{print $NF}' || true)
+          echo "BUILD_ID_ORIGINAL=$BUILD_ID_ORIGINAL" >> $GITHUB_ENV
+          echo "Original ELF: $ELF_ORIGINAL"
+          echo "Original ELF Build ID: $BUILD_ID_ORIGINAL"
+
+          # Copy original ELF as artifact (has embedded debug symbols from RelWithDebInfo)
+          cp "$ELF_ORIGINAL" "$GITHUB_WORKSPACE/libblender.so.unstripped"
+          echo "ELF_UNSTRIPPED=$GITHUB_WORKSPACE/libblender.so.unstripped" >> $GITHUB_ENV
+
+          # Find the APK and extract libblender.so from it
           APK=$(find build_android_arm64_release/gradle/app/build/outputs/apk/release -name '*.apk' | head -1)
           [ -f "$APK" ] || { echo "ERROR: APK not found" >&2; exit 1; }
           echo "APK: $APK"
 
-          # Extract libblender.so from APK
           TMPDIR=$(mktemp -d)
           unzip -o "$APK" 'lib/arm64-v8a/libblender.so' -d "$TMPDIR" >/dev/null 2>&1 || { echo "ERROR: unzip failed" >&2; exit 1; }
           SO_FROM_APK="$TMPDIR/lib/arm64-v8a/libblender.so"
           [ -f "$SO_FROM_APK" ] || { echo "ERROR: libblender.so not in APK" >&2; exit 1; }
           echo "ELF from APK: $SO_FROM_APK ($(stat -c%s "$SO_FROM_APK") bytes)"
 
-          # Build ID from ELF extracted from APK
           BUILD_ID_APK=$("$READER" -n "$SO_FROM_APK" | grep "Build ID" | awk '{print $NF}' || true)
           echo "BUILD_ID_APK=$BUILD_ID_APK" >> $GITHUB_ENV
           echo "APK ELF Build ID: $BUILD_ID_APK"
-
-          # Build ID from symbols file
-          if [ -f "${SYMBOLS_FILE}" ]; then
-            BUILD_ID_SYMBOLS=$("$READER" -n "${SYMBOLS_FILE}" | grep "Build ID" | awk '{print $NF}' || true)
-            echo "BUILD_ID_SYMBOLS=$BUILD_ID_SYMBOLS" >> $GITHUB_ENV
-            echo "Symbols file Build ID: $BUILD_ID_SYMBOLS"
-          else
-            echo "WARNING: Symbols file not found at ${SYMBOLS_FILE}" >&2
-            BUILD_ID_SYMBOLS="MISSING"
-            echo "BUILD_ID_SYMBOLS=MISSING" >> $GITHUB_ENV
-          fi
 
           # Build ID comparison report
           REPORT_FILE="$GITHUB_WORKSPACE/build_id_report.txt"
@@ -429,22 +373,17 @@ jobs:
             echo ""
             echo "Original ELF Build ID: ${BUILD_ID_ORIGINAL}"
             echo "ELF from APK Build ID: ${BUILD_ID_APK}"
-            echo "Symbols file Build ID: ${BUILD_ID_SYMBOLS}"
             echo ""
-            if [ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_APK}" ] && [ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_SYMBOLS}" ]; then
-              echo "MATCH: All three Build IDs are identical. Symbols correspond to the APK ELF."
+            if [ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_APK}" ]; then
+              echo "MATCH: Original ELF and APK ELF Build IDs are identical."
+              echo "The original ELF (with embedded debug symbols from RelWithDebInfo)"
+              echo "can be used to symbolize crashes from the APK."
             else
-              echo "MISMATCH: Build IDs differ. Symbols may not correspond to the APK ELF."
+              echo "MISMATCH: Build IDs differ."
               echo "  Original == APK: $([ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_APK}" ] && echo yes || echo no)"
-              echo "  Original == Symbols: $([ "${BUILD_ID_ORIGINAL}" = "${BUILD_ID_SYMBOLS}" ] && echo yes || echo no)"
-              echo "  APK == Symbols: $([ "${BUILD_ID_APK}" = "${BUILD_ID_SYMBOLS}" ] && echo yes || echo no)"
             fi
           } | tee "$REPORT_FILE"
           echo "BUILD_ID_REPORT=$REPORT_FILE" >> $GITHUB_ENV
-
-          # Copy original unstripped ELF as artifact
-          cp "${ELF_ORIGINAL}" "$GITHUB_WORKSPACE/libblender.so.unstripped"
-          echo "ELF_UNSTRIPPED=$GITHUB_WORKSPACE/libblender.so.unstripped" >> $GITHUB_ENV
 
           rm -rf "$TMPDIR"
 
@@ -456,19 +395,11 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Upload unstripped ELF
+      - name: Upload unstripped ELF (with embedded debug symbols)
         uses: actions/upload-artifact@v4
         with:
           name: libblender-elf-unstripped
           path: ${{ env.ELF_UNSTRIPPED }}
-          retention-days: 14
-          if-no-files-found: error
-
-      - name: Upload debug symbols
-        uses: actions/upload-artifact@v4
-        with:
-          name: libblender-symbols
-          path: ${{ env.SYMBOLS_FILE }}
           retention-days: 14
           if-no-files-found: error
 
