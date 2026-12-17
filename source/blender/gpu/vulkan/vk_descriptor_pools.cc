@@ -16,14 +16,56 @@
 
 #include "CLG_log.h"
 
+#include <cstdio>
+#include <pthread.h>
 #include <string>
+#include <time.h>
 
 namespace blender::gpu {
 
 static CLG_LogRef LOG = {"gpu.vulkan"};
 
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+#if !defined(BLENDER_DIAG_RESULT)
+#  define BLENDER_DIAG_RESULT(phase, msg, result) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s=%d\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg, (int)result); \
+  } while (0)
+#endif
+
+/** \} */
+
+
 VKDescriptorPools::~VKDescriptorPools()
 {
+  BLENDER_DIAG("vk_descriptor_pools", "destructor entry");
   const VKDevice &device = VKBackend::get().device;
   for (const VkDescriptorPool vk_descriptor_pool : recycled_pools_) {
     device.functions.vkDestroyDescriptorPool(device.vk_handle(), vk_descriptor_pool, nullptr);
@@ -33,10 +75,12 @@ VKDescriptorPools::~VKDescriptorPools()
     device.functions.vkDestroyDescriptorPool(device.vk_handle(), vk_descriptor_pool_, nullptr);
     vk_descriptor_pool_ = VK_NULL_HANDLE;
   }
+  BLENDER_DIAG("vk_descriptor_pools", "destructor exit");
 }
 
 void VKDescriptorPools::init(const VKDevice &device)
 {
+  BLENDER_DIAG("vk_descriptor_pools", "init entry");
   /* Only Imagination PowerVR BXM-8-256 needs the extended recovery (see `use_extended_recovery_`).
    * Other GPUs, Mali included, must keep the plain path that has always worked there. */
   const VkPhysicalDeviceProperties &properties = device.physical_device_properties_get();
@@ -56,17 +100,21 @@ void VKDescriptorPools::init(const VKDevice &device)
             properties.deviceName);
 
   ensure_pool(device);
+  BLENDER_DIAG("vk_descriptor_pools", "init exit");
 }
 
 void VKDescriptorPools::ensure_pool(const VKDevice &device)
 {
+  BLENDER_DIAG("vk_descriptor_pools", "ensure_pool entry");
   if (vk_descriptor_pool_ != VK_NULL_HANDLE) {
+    BLENDER_DIAG("vk_descriptor_pools", "ensure_pool exit: pool already exists");
     return;
   }
 
   std::scoped_lock lock(mutex_);
   if (!recycled_pools_.is_empty()) {
     vk_descriptor_pool_ = recycled_pools_.pop_last();
+    BLENDER_DIAG("vk_descriptor_pools", "ensure_pool exit: reused recycled pool");
     return;
   }
 
@@ -86,12 +134,15 @@ void VKDescriptorPools::ensure_pool(const VKDevice &device)
   pool_info.maxSets = POOL_SIZE_DESCRIPTOR_SETS;
   pool_info.poolSizeCount = pool_sizes.size();
   pool_info.pPoolSizes = pool_sizes.data();
-  device.functions.vkCreateDescriptorPool(
+  VkResult create_result = device.functions.vkCreateDescriptorPool(
       device.vk_handle(), &pool_info, nullptr, &vk_descriptor_pool_);
+  BLENDER_DIAG("vk_descriptor_pools", "ensure_pool exit");
+  BLENDER_DIAG_RESULT("vk_descriptor_pools", "vkCreateDescriptorPool", create_result);
 }
 
 void VKDescriptorPools::discard_active_pool(VKContext &context)
 {
+  BLENDER_DIAG("vk_descriptor_pools", "discard_active_pool entry");
   context.discard_pool.discard_descriptor_pool_for_reuse(vk_descriptor_pool_, this);
   vk_descriptor_pool_ = VK_NULL_HANDLE;
   if (use_extended_recovery_) {
@@ -100,18 +151,24 @@ void VKDescriptorPools::discard_active_pool(VKContext &context)
     context.state_manager_get().is_dirty = true;
     context.descriptor_set_get().invalidate();
   }
+  BLENDER_DIAG("vk_descriptor_pools", "discard_active_pool exit");
 }
 
 void VKDescriptorPools::recycle(VkDescriptorPool vk_descriptor_pool)
 {
+  BLENDER_DIAG("vk_descriptor_pools", "recycle entry");
   const VKDevice &device = VKBackend::get().device;
+  /* vkResetDescriptorPool returns void in Vulkan 1.1+; no VkResult to record. */
   device.functions.vkResetDescriptorPool(device.vk_handle(), vk_descriptor_pool, 0);
+  BLENDER_DIAG("vk_descriptor_pools", "vkResetDescriptorPool called");
   std::scoped_lock lock(mutex_);
   recycled_pools_.append(vk_descriptor_pool);
+  BLENDER_DIAG("vk_descriptor_pools", "recycle exit");
 }
 
 VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descriptor_set_layout)
 {
+  BLENDER_DIAG("vk_descriptor_pools", "allocate entry");
   if (!use_extended_recovery_) {
     /* Default recovery path: try again with a fresh pool on the classic out-of-pool results. */
     BLI_assert(descriptor_set_layout != VK_NULL_HANDLE);
@@ -136,6 +193,8 @@ VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descript
       return allocate(descriptor_set_layout);
     }
 
+    BLENDER_DIAG("vk_descriptor_pools", "allocate exit: default path");
+    BLENDER_DIAG_RESULT("vk_descriptor_pools", "vkAllocateDescriptorSets", result);
     return vk_descriptor_set;
   }
 
@@ -147,6 +206,7 @@ VkDescriptorSet VKDescriptorPools::allocate(const VkDescriptorSetLayout descript
 VkDescriptorSet VKDescriptorPools::allocate_with_retries(
     const VkDescriptorSetLayout descriptor_set_layout)
 {
+  BLENDER_DIAG("vk_descriptor_pools", "allocate_with_retries entry");
   BLI_assert(descriptor_set_layout != VK_NULL_HANDLE);
   BLI_assert(vk_descriptor_pool_ != VK_NULL_HANDLE);
   const VKDevice &device = VKBackend::get().device;
@@ -179,6 +239,8 @@ VkDescriptorSet VKDescriptorPools::allocate_with_retries(
   if (result != VK_SUCCESS) {
     CLOG_ERROR(&LOG, "Descriptor set allocation failed, VkResult %d", int(result));
   }
+  BLENDER_DIAG("vk_descriptor_pools", "allocate_with_retries exit");
+  BLENDER_DIAG_RESULT("vk_descriptor_pools", "vkAllocateDescriptorSets", result);
   return vk_descriptor_set;
 }
 

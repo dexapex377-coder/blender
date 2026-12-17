@@ -29,7 +29,11 @@
 #include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
+#include <cstdio>
+#include <time.h>
 #include <string>
+
+#include <pthread.h>
 
 #include "GPU_immediate.hh"
 #include "GPU_immediate_util.hh"
@@ -54,6 +58,29 @@
 #include "wm_draw.hh"
 #include "wm_event_system.hh"
 #include "wm_window.hh"
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 namespace blender::wm::touch {
 
@@ -343,13 +370,27 @@ void touch_invoke_operator(bContext *C, const char *opname)
 
 void touch_ui_draw(bContext *C, wmWindow *win)
 {
+  static bool first_call = true;
+
+  if (first_call) {
+    BLENDER_DIAG("touch_ui_draw", "entry");
+  }
+
   if (!ed::touch::frame_active()) {
+    if (first_call) {
+      BLENDER_DIAG("touch_ui_draw", "exit: frame_active=false");
+    }
+    first_call = false;
     return;
   }
 
   /* Only draw on the main window. */
   wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
   if (!wm || win != wm->windows.first()) {
+    if (first_call) {
+      BLENDER_DIAG("touch_ui_draw", "exit: not main window");
+    }
+    first_call = false;
     return;
   }
 
@@ -366,6 +407,11 @@ void touch_ui_draw(bContext *C, wmWindow *win)
   }
 
   GPU_blend(GPU_BLEND_NONE);
+
+  if (first_call) {
+    BLENDER_DIAG("touch_ui_draw", "exit");
+  }
+  first_call = false;
 }
 
 bool touch_ui_click(bContext *C, const int xy[2])

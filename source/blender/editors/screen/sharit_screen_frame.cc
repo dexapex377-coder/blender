@@ -22,7 +22,11 @@
 #include "BLI_rect.hh"
 #include <cstdio>
 #include <cstring>
+#include <time.h>
 #include <sys/stat.h>
+
+#include <pthread.h>
+
 #include "BLI_time.hh"
 #include "BLI_vector.hh"
 
@@ -65,6 +69,29 @@
 #include "ED_sharit_frame.hh"
 
 namespace blender::ed::touch {
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 /** The dock's two editors, each opened on its own (one button each). */
 static bool g_dock_outliner = false;
@@ -177,11 +204,21 @@ void frame_set_pixels_per_point(const float scale)
 
 bool frame_active()
 {
+  static bool first_call = true;
+
+  if (first_call) {
+    BLENDER_DIAG("frame_active", "entry");
+  }
+
   static int cached_style = -1;
   static double cached_mtime = 0.0;
 
   const char *home = getenv("HOME");
   if (!home) {
+    if (first_call) {
+      BLENDER_DIAG("frame_active", "exit: HOME not set, result=false");
+    }
+    first_call = false;
     return false;
   }
 
@@ -192,6 +229,10 @@ bool frame_active()
   if (stat(path, &st) != 0) {
     cached_style = 0;
     cached_mtime = 0.0;
+    if (first_call) {
+      BLENDER_DIAG("frame_active", "exit: stat failed, result=false");
+    }
+    first_call = false;
     return false;
   }
 
@@ -209,7 +250,12 @@ bool frame_active()
     }
   }
 
-  return cached_style == 1;
+  bool result = cached_style == 1;
+  if (first_call) {
+    BLENDER_DIAG("frame_active", "exit");
+  }
+  first_call = false;
+  return result;
 }
 
 static int vert_area(const ScrArea &area)
@@ -397,7 +443,17 @@ static int shelf_rows(const AssetShelf *shelf)
 
 void frame_area_rect(const bScreen *screen, ScrArea *area, const rcti *window_rect)
 {
+  static bool first_call = true;
+
+  if (first_call) {
+    BLENDER_DIAG("frame_area_rect", "entry");
+  }
+
   if (!frame_active() || screen == nullptr) {
+    if (first_call) {
+      BLENDER_DIAG("frame_area_rect", "exit: frame_active=false or screen==nullptr");
+    }
+    first_call = false;
     return;
   }
   const bScreen *owner = screen;
@@ -683,7 +739,17 @@ bool frame_area_hidden(const ScrArea *area)
 
 void frame_overlap_rect(const ScrArea *area, rcti *rect)
 {
+  static bool first_call = true;
+
+  if (first_call) {
+    BLENDER_DIAG("frame_overlap_rect", "entry");
+  }
+
   if (!frame_active() || area == nullptr || rect == nullptr) {
+    if (first_call) {
+      BLENDER_DIAG("frame_overlap_rect", "exit: frame_active=false or null pointer");
+    }
+    first_call = false;
     return;
   }
   wmWindowManager *wm = G_MAIN ? static_cast<wmWindowManager *>(G_MAIN->wm.first()) : nullptr;
@@ -1284,6 +1350,8 @@ void frame_draw_gaps(wmWindow *win)
 
 void frame_register()
 {
+  BLENDER_DIAG("frame_register", "entry");
+  BLENDER_DIAG("frame_register", "exit");
 }
 
 bool fileselect_native(bContext *C, wmOperator *op)

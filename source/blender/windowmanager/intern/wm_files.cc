@@ -13,7 +13,10 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstring>
+#include <time.h>
 #include <fcntl.h> /* For open flags (#O_BINARY, #O_RDONLY). */
+
+#include <pthread.h>
 
 #ifdef WIN32
 /* Need to include windows.h so _WIN32_IE is defined. */
@@ -157,6 +160,29 @@
 #include "wm_window.hh"
 
 #include "CLG_log.h"
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 namespace blender {
 
@@ -1239,6 +1265,8 @@ void wm_homefile_read_ex(bContext *C,
                          ReportList *reports,
                          wmFileReadPost_Params **r_params_file_read_post)
 {
+  BLENDER_DIAG("wm_homefile_read_ex", "entry");
+
   /* NOTE: unlike #WM_file_read, don't set the wait cursor when reading the home-file.
    * While technically both are reading a file and could use the wait cursor,
    * avoid doing so for the following reasons.

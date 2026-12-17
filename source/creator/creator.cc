@@ -322,6 +322,31 @@ void main_python_exit()
 extern "C" int GHOST_HACK_getFirstFile(char buf[]);
 #endif
 
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  include <time.h>
+#  include <pthread.h>
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
+
 /**
  * Blender's main function responsibilities are:
  * - setup subsystems.
@@ -345,6 +370,8 @@ int main(int argc,
 {
 #endif
   using namespace blender;
+
+  BLENDER_DIAG("creator_main", "entry");
 
   bContext *C;
 #ifndef WITH_PYTHON_MODULE
@@ -619,7 +646,9 @@ int main(int argc,
   BLI_args_parse(ba, ARG_PASS_SETTINGS_FORCE, nullptr, nullptr);
 #endif
 
+  BLENDER_DIAG("creator_main", "call WM_init entry");
   WM_init(C, argc, argv);
+  BLENDER_DIAG("creator_main", "call WM_init exit");
 
 #ifndef WITH_PYTHON
   fprintf(stderr,
@@ -679,7 +708,9 @@ int main(int argc,
     /* Shows the splash as needed. */
     WM_init_splash_on_startup(C);
 
+    BLENDER_DIAG("creator_main", "call WM_main entry");
     WM_main(C);
+    BLENDER_DIAG("creator_main", "call WM_main exit (unexpected)");
   }
   /* Neither #WM_exit, #WM_main return, this quiets CLANG's `unreachable-code-return` warning. */
   BLI_assert_unreachable();

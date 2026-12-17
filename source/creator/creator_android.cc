@@ -13,10 +13,12 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <time.h>
 #include <string>
 #include <thread>
 
 #include <android/log.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #include <SDL3/SDL_main.h>
@@ -24,6 +26,27 @@
 #include "creator_intern.h"
 
 #define BLENDER_LOG_TAG "blender"
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr (redirected to logcat by redirect_stdio_to_logcat). */
+#define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+
+/** \} */
 
 /* -------------------------------------------------------------------- */
 /** \name Standard Output Redirection to the System Log
@@ -68,6 +91,8 @@ static bool redirect_stdio_to_logcat()
 /* Renamed to SDL_main by <SDL3/SDL_main.h>, called by SDLActivity. */
 int main(int argc, char *argv[])
 {
+  BLENDER_DIAG("SDL_main", "entry");
+
   if (!redirect_stdio_to_logcat()) {
     __android_log_write(ANDROID_LOG_WARN,
                         BLENDER_LOG_TAG,
@@ -78,6 +103,7 @@ int main(int argc, char *argv[])
   const char *extract_dir = getenv("BLENDER_ANDROID_EXTRACT_DIR");
   if (extract_dir == nullptr) {
     printf("creator: BLENDER_ANDROID_EXTRACT_DIR is not set.\n");
+    BLENDER_DIAG("SDL_main", "exit: BLENDER_ANDROID_EXTRACT_DIR not set");
     return EXIT_FAILURE;
   }
 
@@ -88,7 +114,10 @@ int main(int argc, char *argv[])
 
   printf("creator: entering Blender main().\n");
 
-  return creator_main(argc, const_cast<const char **>(argv));
+  BLENDER_DIAG("SDL_main", "exit: calling creator_main");
+  int result = creator_main(argc, const_cast<const char **>(argv));
+  BLENDER_DIAG("SDL_main", "exit: creator_main returned");
+  return result;
 }
 
 /** \} */

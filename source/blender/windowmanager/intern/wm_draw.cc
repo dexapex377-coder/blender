@@ -10,6 +10,9 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <time.h>
+
+#include <pthread.h>
 
 #include "DNA_camera_types.h"
 #include "DNA_color_types.h"
@@ -76,6 +79,29 @@
 #include "UI_resources.hh"
 
 #include "IMB_colormanagement.hh"
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 namespace blender {
 
@@ -1149,6 +1175,8 @@ static void wm_draw_window_offscreen(bContext *C, wmWindow *win, bool stereo)
 
 static void wm_draw_window_onscreen(bContext *C, wmWindow *win, int view)
 {
+  BLENDER_DIAG("wm_draw_window_onscreen", "entry");
+
   wmWindowManager *wm = CTX_wm_manager(C);
   bScreen *screen = WM_window_get_active_screen(win);
 
@@ -1278,6 +1306,8 @@ static void wm_draw_window_onscreen(bContext *C, wmWindow *win, int view)
   }
 
   GPU_debug_group_end();
+
+  BLENDER_DIAG("wm_draw_window_onscreen", "exit");
 }
 
 static void wm_draw_window(bContext *C, wmWindow *win)
@@ -1766,6 +1796,15 @@ void wm_draw_update(bContext *C)
 
       wm_window_swap_buffer_release(&win);
       PRF_frame_mark_end("Window Drawing"_ustr);
+
+      /* First frame present submitted (after swap buffer release).
+       * This marks that vkQueuePresentKHR (or equivalent) was invoked,
+       * not that the frame is physically visible on screen. */
+      static bool first_present_submitted = true;
+      if (first_present_submitted) {
+        BLENDER_DIAG("wm_draw_window_onscreen", "first frame present submitted");
+        first_present_submitted = false;
+      }
     }
   }
 

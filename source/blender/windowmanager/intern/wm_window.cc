@@ -14,9 +14,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <time.h>
 #include <thread>
 
 #include <fmt/format.h>
+
+#include <pthread.h>
 
 #include "CLG_log.h"
 
@@ -108,6 +111,29 @@
 #ifndef NDEBUG
 #  include "BLI_threads.hh"
 #endif
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 namespace blender {
 
@@ -2339,7 +2365,10 @@ const GHOST_CSD_Layout *WM_window_csd_layout_get()
 
 void wm_ghost_init(bContext *C)
 {
+  BLENDER_DIAG("wm_ghost_init", "entry");
+
   if (g_system) {
+    BLENDER_DIAG("wm_ghost_init", "exit: already initialized");
     return;
   }
 
@@ -2394,6 +2423,8 @@ void wm_ghost_init(bContext *C)
     WM_window_csd_params_update();
   }
 #endif /* WITH_GHOST_CSD */
+
+  BLENDER_DIAG("wm_ghost_init", "exit");
 }
 
 void wm_ghost_init_background()

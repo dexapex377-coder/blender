@@ -11,6 +11,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <time.h>
+
+#include <pthread.h>
 
 #include "MEM_guardedalloc.h"
 
@@ -141,6 +144,29 @@ CLG_LOGREF_DECLARE_GLOBAL(WM_LOG_TOOL_GIZMO, "tool.gizmo");
 CLG_LOGREF_DECLARE_GLOBAL(WM_LOG_MSGBUS_PUB, "msgbus.pub");
 CLG_LOGREF_DECLARE_GLOBAL(WM_LOG_MSGBUS_SUB, "msgbus.sub");
 
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
+
 static CLG_LogRef LOG_BLEND = {"blend"};
 
 static void wm_init_scripts_extensions_once(bContext *C);
@@ -224,10 +250,14 @@ static void sound_jack_sync_callback(Main *bmain, int mode, double time)
 
 void WM_init(bContext *C, int argc, const char **argv)
 {
+  BLENDER_DIAG("WM_init", "entry");
+
   WM_ANDROID_BOOT_LOG("entered");
 
   if (!G.background) {
+    BLENDER_DIAG("WM_init", "call wm_ghost_init entry");
     wm_ghost_init(C); /* NOTE: it assigns C to ghost! */
+    BLENDER_DIAG("WM_init", "call wm_ghost_init exit");
     WM_ANDROID_BOOT_LOG("native window and GPU context created");
     wm_init_cursor_data();
     BKE_sound_jack_sync_callback_set(sound_jack_sync_callback);
@@ -311,7 +341,9 @@ void WM_init(bContext *C, int argc, const char **argv)
   read_homefile_params.is_first_time = true;
 
   WM_ANDROID_BOOT_LOG("reading startup file");
+  BLENDER_DIAG("WM_init", "call wm_homefile_read_ex entry");
   wm_homefile_read_ex(C, &read_homefile_params, nullptr, &params_file_read_post);
+  BLENDER_DIAG("WM_init", "call wm_homefile_read_ex exit");
   WM_ANDROID_BOOT_LOG("startup file loaded");
 
   /* NOTE: leave `G_MAIN->filepath` set to an empty string since this
@@ -380,8 +412,12 @@ void WM_init(bContext *C, int argc, const char **argv)
 
 #ifdef WITH_PYTHON
   WM_ANDROID_BOOT_LOG("starting Python");
+  BLENDER_DIAG("WM_init", "call BPY_python_start entry");
   BPY_python_start(C, argc, argv);
+  BLENDER_DIAG("WM_init", "call BPY_python_start exit");
+  BLENDER_DIAG("WM_init", "call BPY_python_reset entry");
   BPY_python_reset(C);
+  BLENDER_DIAG("WM_init", "call BPY_python_reset exit");
   WM_ANDROID_BOOT_LOG("Python ready");
 #else
   UNUSED_VARS(argc, argv);
@@ -414,7 +450,9 @@ void WM_init(bContext *C, int argc, const char **argv)
    * needed to properly load user-configured add-on key-maps, see: #113603. */
   WM_keyconfig_update_postpone_begin();
 
+  BLENDER_DIAG("WM_init", "call WM_keyconfig_init entry");
   WM_keyconfig_init(C);
+  BLENDER_DIAG("WM_init", "call WM_keyconfig_init exit");
 
   /* Load add-ons after key-maps have been initialized (but before the blend file has been read),
    * important to guarantee default key-maps have been declared & before post-read handlers run. */
@@ -425,6 +463,7 @@ void WM_init(bContext *C, int argc, const char **argv)
 
   wm_homefile_read_post(C, params_file_read_post);
   WM_ANDROID_BOOT_LOG("complete");
+  BLENDER_DIAG("WM_init", "exit");
 }
 
 static bool wm_init_splash_show_on_startup_check()

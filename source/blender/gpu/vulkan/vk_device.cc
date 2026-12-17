@@ -6,9 +6,12 @@
  * \ingroup gpu
  */
 
+#include <cstdio>
 #include <fmt/format.h>
 #include <fmt/ranges.h>
+#include <pthread.h>
 #include <sstream>
+#include <time.h>
 
 #include "CLG_log.h"
 
@@ -30,6 +33,29 @@
 namespace blender {
 
 static CLG_LogRef LOG = {"gpu.vulkan"};
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 namespace gpu {
 
@@ -110,7 +136,10 @@ void VKDevice::reinit()
 
 void VKDevice::deinit()
 {
+  BLENDER_DIAG("vk_device", "deinit entry");
+
   if (!is_initialized()) {
+    BLENDER_DIAG("vk_device", "deinit exit: not initialized");
     return;
   }
 
@@ -161,10 +190,14 @@ void VKDevice::deinit()
   glsl_geom_patch_.clear();
   glsl_comp_patch_.clear();
   is_initialized_ = false;
+
+  BLENDER_DIAG("vk_device", "deinit exit");
 }
 
 void VKDevice::init(GHOST_IContext *ghost_context)
 {
+  BLENDER_DIAG("vk_device", "init entry");
+
   BLI_assert(!is_initialized());
   GHOST_VulkanHandles handles = {};
   ghost_context->getVulkanHandles(handles);
@@ -220,6 +253,8 @@ void VKDevice::init(GHOST_IContext *ghost_context)
 
   init_submission_thread();
   is_initialized_ = true;
+
+  BLENDER_DIAG("vk_device", "init exit");
 }
 
 void VKDevice::init_debug_callbacks()

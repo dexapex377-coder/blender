@@ -8,9 +8,13 @@
  * Version patch user preferences.
  */
 #define DNA_DEPRECATED_ALLOW
+#include <cstdio>
 #include <cstring>
+#include <time.h>
 
 #include <fmt/format.h>
+
+#include <pthread.h>
 
 #include "BLI_listbase.hh"
 #include "BLI_map.hh"
@@ -52,6 +56,29 @@
 #include "WM_keymap.hh"
 #include "WM_types.hh"
 #include "wm_event_types.hh"
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 namespace blender {
 
@@ -828,6 +855,8 @@ static void keymap_update_mesh_texture_paint_brushes(wmKeyMap *keymap)
 
 void blo_do_versions_userdef(UserDef *userdef)
 {
+  BLENDER_DIAG("blo_do_versions_userdef", "entry");
+
   UserDef U_default = {};
 
 /* #UserDef & #Main happen to have the same struct member. */
@@ -1852,6 +1881,7 @@ void blo_do_versions_userdef(UserDef *userdef)
    */
 
   /* Interface style (Touch UI) was added after this file version. Default to Classic. */
+  BLENDER_DIAG("blo_do_versions_userdef", "interface_style versioning entry");
   if (!USER_VERSION_ATLEAST(503, 32)) {
     userdef->interface_style.style = USER_INTERFACE_STYLE_CLASSIC;
     userdef->interface_style.flag = USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
@@ -1859,10 +1889,13 @@ void blo_do_versions_userdef(UserDef *userdef)
                                     USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
     userdef->interface_style.work_with = USER_WORK_WITH_FINGERS;
   }
+  BLENDER_DIAG("blo_do_versions_userdef", "interface_style versioning exit");
 
   for (bTheme &btheme : userdef->themes) {
     do_versions_theme(userdef, &btheme);
   }
+
+  BLENDER_DIAG("blo_do_versions_userdef", "exit");
 #undef USER_VERSION_ATLEAST
 }
 

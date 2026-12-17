@@ -10,9 +10,13 @@
  * be accesses from scripts.
  */
 
+#include <cstdio>
+#include <time.h>
 #include <Python.h>
 #include <frameobject.h>
 #include <optional>
+
+#include <pthread.h>
 
 #ifdef WITH_PYTHON_MODULE
 #  include "pylifecycle.h" /* For `Py_Version`. */
@@ -20,6 +24,29 @@
 #include "../generic/python_compat.hh" /* IWYU pragma: keep. */
 
 #include "CLG_log.h"
+
+/* -------------------------------------------------------------------- */
+/** \name Startup Diagnostics
+ * \{ */
+
+/* Temporary diagnostic instrumentation for startup crash investigation.
+ * Prefix: BLENDER_STARTUP_DIAG. Logs timestamp, thread ID, phase, entry/exit,
+ * and result to stderr. */
+#if !defined(BLENDER_DIAG)
+#  define BLENDER_DIAG(phase, msg) \
+  do { \
+    struct timespec __diag_ts = {0, 0}; \
+    if (clock_gettime(CLOCK_MONOTONIC, &__diag_ts) != 0) { \
+      __diag_ts.tv_sec = 0; \
+      __diag_ts.tv_nsec = 0; \
+    } \
+    fprintf(stderr, "BLENDER_STARTUP_DIAG [%ld.%09ld] [%lu] %s %s\n", \
+            (long)__diag_ts.tv_sec, (long)__diag_ts.tv_nsec, \
+            (unsigned long)pthread_self(), phase, msg); \
+  } while (0)
+#endif
+
+/** \} */
 
 #include "BLI_path_utils.hh"
 #include "BLI_string.hh"
@@ -376,6 +403,8 @@ static void pystatus_exit_on_error(const PyStatus &status)
 
 void BPY_python_start(bContext *C, int argc, const char **argv)
 {
+  BLENDER_DIAG("BPY_python_start", "entry");
+
 #ifndef WITH_PYTHON_MODULE
   BLI_assert_msg(Py_IsInitialized() == 0, "Python has already been initialized");
 
@@ -657,6 +686,8 @@ void BPY_python_start(bContext *C, int argc, const char **argv)
   const char *imports[] = {"atexit", "addon_utils", nullptr};
   BPY_run_string_eval(C, imports, "atexit.register(addon_utils.disable_all)");
 #endif
+
+  BLENDER_DIAG("BPY_python_start", "exit");
 }
 
 void BPY_python_end(const bool do_python_exit)
@@ -723,6 +754,8 @@ void BPY_python_end(const bool do_python_exit)
 
 void BPY_python_reset(bContext *C)
 {
+  BLENDER_DIAG("BPY_python_reset", "entry");
+
   BLI_assert_msg(Py_IsInitialized() != 0, "Python must be initialized");
 
   /* Unrelated security stuff. */
@@ -732,6 +765,8 @@ void BPY_python_reset(bContext *C)
   BPY_driver_reset();
   BPY_app_handlers_reset(false);
   BPY_modules_load_user(C);
+
+  BLENDER_DIAG("BPY_python_reset", "exit");
 }
 
 void BPY_python_use_system_env()
