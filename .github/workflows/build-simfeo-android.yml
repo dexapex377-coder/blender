@@ -253,10 +253,21 @@ jobs:
           set -euo pipefail
           cd blender
           BUILD_DIR="../build_android_arm64_release"
+          echo "Looking for libblender.so in $BUILD_DIR (from $(pwd))..."
+          ls -la "$BUILD_DIR/bin/" 2>/dev/null || echo "bin/ directory not found or empty"
+          # Check for objcopy/llvm-objcopy availability
+          echo "Checking objcopy availability:"
+          which objcopy || echo "objcopy not found in PATH"
+          which llvm-objcopy || echo "llvm-objcopy not found in PATH"
+          NDK="$HOME/android-sdk/ndk/${{ steps.setup-ndk.outputs.ndk-full-version }}"
+          LLVM_OBJCOPY="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy"
+          [ -x "$LLVM_OBJCOPY" ] && echo "llvm-objcopy found at $LLVM_OBJCOPY" || echo "llvm-objcopy not found at $LLVM_OBJCOPY"
           # Find the original unstripped libblender.so ELF
-          ELF_ORIGINAL=$(find "$BUILD_DIR" -name 'libblender.so' -type f | head -1)
+          ELF_ORIGINAL=$(find "$BUILD_DIR" -name 'libblender.so' -type f 2>/dev/null | head -1)
           if [ -z "$ELF_ORIGINAL" ]; then
             echo "ERROR: libblender.so ELF not found in $BUILD_DIR" >&2
+            echo "Contents of $BUILD_DIR:" >&2
+            ls -laR "$BUILD_DIR" 2>/dev/null | head -80 >&2 || true
             exit 1
           fi
           echo "ELF_ORIGINAL_PATH=$ELF_ORIGINAL" >> $GITHUB_ENV
