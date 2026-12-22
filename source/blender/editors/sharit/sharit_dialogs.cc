@@ -41,6 +41,7 @@
 #include "RNA_types.hh"
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
+#include "UI_interface_layout.hh"
 #include "WM_api.hh"
 #include "WM_types.hh"
 #include "ED_sharit_frame.hh"
@@ -75,11 +76,11 @@ static ui::Block *id_assign_refused_block(bContext *C, ARegion *region, void *ar
   int text_width = std::max(
       120 * UI_SCALE_FAC,
       BLF_width(style->widget.uifont_id, args->title.c_str(), BLF_DRAW_STR_DUMMY_MAX));
-  const int message_width_max = std::max(230 * UI_SCALE_FAC, 30 * UI_UNIT_X);
+  const int message_width_max = std::max(int(230 * UI_SCALE_FAC), 30 * UI_UNIT_X);
   const int line_width =
       BLF_width(style->widget.uifont_id, args->message.c_str(), BLF_DRAW_STR_DUMMY_MAX);
   text_width = std::max(text_width, std::min(line_width, message_width_max));
-  int dialog_width = std::max(text_width + int(style->columnspace * 2.5), 230 * UI_SCALE_FAC);
+  int dialog_width = std::max(text_width + int(style->columnspace * 2.5), int(230 * UI_SCALE_FAC));
   const int longest_button_text = std::max(
       BLF_width(style->widget.uifont_id,
                 args->save_as != nullptr ? "Save As Asset\u2026" : IFACE_("OK"),
