@@ -476,6 +476,14 @@ static void panel_list_copy(ListBaseT<Panel> *newlb, const ListBaseT<Panel> *lb)
   }
 }
 
+/* SHARiT: see #ARegionRuntime::serial. Main thread only: regions are made on the main thread. */
+uint32_t bke::region_runtime_serial_next()
+{
+  static uint32_t serial = 0;
+  serial = serial == UINT32_MAX ? 1 : serial + 1;
+  return serial;
+}
+
 ARegion *BKE_area_region_copy(const SpaceType *st, const ARegion *region)
 {
   ARegion *dst = MEM_dupalloc(region);

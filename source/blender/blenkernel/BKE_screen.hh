@@ -627,6 +627,10 @@ enum ARegionRuntimeFlag : uint8_t {
 };
 ENUM_OPERATORS(ARegionRuntimeFlag)
 
+/** SHARiT: the next region serial (#ARegionRuntime::serial). Never 0. Main thread only (regions
+ * are made on the main thread). */
+uint32_t region_runtime_serial_next();
+
 struct ARegionRuntime {
   /** Callbacks for this region type. */
   struct ARegionType *type;
@@ -695,6 +699,12 @@ struct ARegionRuntime {
 
   std::string search_filter;
   Set<std::string> categories_search_match;
+
+  /** SHARiT: this region's own number, never given to another region in this session (a
+   * region's address is: Blender gives a freed popup's to the next one at once). Runtime only,
+   * never saved; a copy gets its own (a new runtime). What SHARiT's native views name a
+   * temporary region by (`sharit_keys.hh`). Never 0. */
+  uint32_t serial = region_runtime_serial_next();
 };
 
 }  // namespace bke
