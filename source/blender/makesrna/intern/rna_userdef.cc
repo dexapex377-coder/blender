@@ -431,6 +431,12 @@ static void rna_userdef_font_update(Main * /*bmain*/, Scene * /*scene*/, Pointer
   ui::update_text_styles();
 }
 
+static void rna_userdef_interface_style_update(Main *bmain, Scene *scene, PointerRNA *ptr)
+{
+  rna_userdef_font_update(bmain, scene, ptr);
+  rna_userdef_update(bmain, scene, ptr);
+}
+
 static void rna_userdef_language_update(Main *bmain, Scene * /*scene*/, PointerRNA * /*ptr*/)
 {
   BLT_lang_set(nullptr);
@@ -5271,6 +5277,28 @@ static void rna_def_userdef_view(BlenderRNA *brna)
   RNA_def_struct_sdna(srna, "UserDef");
   RNA_def_struct_nested(brna, srna, "Preferences");
   RNA_def_struct_ui_text(srna, "View & Controls", "Preferences related to viewing data");
+
+  static const EnumPropertyItem interface_style_items[] = {
+      /* Android port of -=S=-: the names the user reads are short; the identifiers stay. Native
+       * iOS is not an Android option (FASE 1 decision), so it is not offered here. */
+      {USER_INTERFACE_STYLE_CLASSIC,
+       "CLASSIC",
+       0,
+       "Desktop",
+       "Blender's own interface, one to one, for a mouse and keyboard"},
+      {USER_INTERFACE_STYLE_TOUCH,
+       "TOUCH",
+       0,
+       "Touch",
+       "Blender's interface redesigned for touch: the editor fills the screen, with floating "
+       "controls and a dock"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_property(srna, "interface_style", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "interface_style.style");
+  RNA_def_property_enum_items(prop, interface_style_items);
+  RNA_def_property_ui_text(prop, "Interface Style", "Which interface the app shows");
+  RNA_def_property_update(prop, 0, "rna_userdef_interface_style_update");
 
   /* View. */
   prop = RNA_def_property(srna, "ui_scale", PROP_FLOAT, PROP_NONE);

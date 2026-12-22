@@ -321,6 +321,13 @@ option(WITH_DLSS "Enable NVIDIA DLSS Ray Reconstruction support" OFF)
 
 option(WITH_OPENSUBDIV "Enable OpenSubdiv for surface subdivision" ON)
 
+# SHARiT Touch interface (Android port of -=S-, the iPad touch UI). The frame core is portable
+# C++; the UIKit/sharit_kit parts are not ported and are replaced by Blender's own UI/GPU/WM.
+option(WITH_SHARIT_TOUCH "Enable the SHARiT Touch interface (port of -=S-)" ON)
+if(WITH_SHARIT_TOUCH)
+  add_definitions(-DWITH_SHARIT_TOUCH)
+endif()
+
 option(WITH_POTRACE "Enable features relying on Potrace" ON)
 option(WITH_OPENVDB "Enable features relying on OpenVDB" ON)
 option(WITH_OPENVDB_BLOSC "\

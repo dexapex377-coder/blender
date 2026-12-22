@@ -1025,6 +1025,17 @@ std::optional<std::string> BKE_screen_path_to_area(const PointerRNA *ptr);
  * using the context when you can - campbell
  */
 ScrArea *BKE_screen_find_big_area(const bScreen *screen, int spacetype, short min);
+/**
+ * SHARiT Classic Touch's screen frame (ported from -=S=-): when set and it returns true, it
+ * answers #BKE_screen_area_map_find_area_xy from the areas' run-time rectangles (`r_area`),
+ * because the frame shows areas away from their verts. Unset in Blender; set by
+ * `ED_sharit_frame.hh`.
+ */
+extern bool (*BKE_screen_area_frame_find_cb)(const ScrAreaMap *areamap,
+                                             int spacetype,
+                                             const int xy[2],
+                                             ScrArea **r_area);
+
 ScrArea *BKE_screen_area_map_find_area_xy(const ScrAreaMap *areamap,
                                           int spacetype,
                                           const int xy[2]) ATTR_NONNULL(1, 3);

@@ -32,6 +32,12 @@ set(LIB
   PRIVATE bf::dependencies::opencolorio
 )
 
+# SHARiT Classic Touch's screen frame (Android port of -=S=-): linked into the final Blender
+# library so the screen/area hooks can resolve its frame functions at the final link.
+if(WITH_SHARIT_TOUCH)
+  list(APPEND LIB bf_editor_sharit)
+endif()
+
 if(HAVE_FEENABLEEXCEPT)
   add_definitions(-DHAVE_FEENABLEEXCEPT)
 endif()

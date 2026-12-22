@@ -229,6 +229,13 @@ class USERPREF_PT_interface_display(InterfacePanel, CenterAlignMixIn, Panel):
 
         col = layout.column()
 
+        # SHARiT Classic Touch (Android port of -=S=-): Desktop or Touch interface. Uses the RNA
+        # interface_style registered on PreferencesView; DNA/RNA is the source of truth (no Scene
+        # property, no external file). Native iOS is not offered on Android.
+        col.prop(view, "interface_style", text="Interface Style")
+
+        col.separator()
+
         col.prop(view, "ui_scale", text="Resolution Scale")
         col.prop(view, "ui_line_width", text="Line Width")
         col.prop(view, "show_splash", text="Splash Screen")

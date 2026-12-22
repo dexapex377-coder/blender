@@ -56,6 +56,13 @@ if(WITH_BLENDER)
   add_subdirectory(util)
   add_subdirectory(uvedit)
   add_subdirectory(screen)
+
+  # SHARiT Classic Touch's screen frame (Android port of -=S=-, the iPad touch UI). The frame core
+  # is portable C++; the UIKit/sharit_kit/Metal parts are not ported and are replaced by Blender's
+  # own UI, GPU and WindowManager in later phases.
+  if(WITH_SHARIT_TOUCH)
+    add_subdirectory(sharit)
+  endif()
 endif()
 
 add_subdirectory(datafiles)

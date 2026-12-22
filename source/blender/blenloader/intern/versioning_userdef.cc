@@ -1844,6 +1844,26 @@ void blo_do_versions_userdef(UserDef *userdef)
     }
   }
 
+  /* -=S=- Android port: interface_style versioning (from the original, gamepad_navigation is
+   * iOS-only and not ported). Guarded by flags instead of a subversion bump, so files from this
+   * build keep opening without a "newer version" warning in official Blender 5.3. */
+  if (userdef->interface_style.work_with == 1) {
+    userdef->interface_style.work_with = USER_WORK_WITH_FINGERS;
+  }
+  /* The puck and the Undo and Redo arrows hidden by default: preferences saved by an earlier
+   * build take it once, then keep the person's choice (a marker in the flag). */
+  if ((userdef->interface_style.flag & USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET) == 0) {
+    userdef->interface_style.flag |= USER_INTERFACE_STYLE_HIDE_PUCK |
+                                     USER_INTERFACE_STYLE_HIDE_UNDO_REDO |
+                                     USER_INTERFACE_STYLE_HIDDEN_DEFAULTS_SET;
+  }
+  /* The puck shown by default, as its dot: preferences that took the hidden default above get it
+   * shown once, then keep the person's choice. */
+  if ((userdef->interface_style.flag & USER_INTERFACE_STYLE_PUCK_SHOWN_SET) == 0) {
+    userdef->interface_style.flag &= ~USER_INTERFACE_STYLE_HIDE_PUCK;
+    userdef->interface_style.flag |= USER_INTERFACE_STYLE_PUCK_SHOWN_SET;
+  }
+
   /**
    * Always bump subversion in BKE_blender_version.h when adding versioning
    * code here, and wrap it inside a USER_VERSION_ATLEAST check.

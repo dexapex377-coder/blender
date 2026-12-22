@@ -37,6 +37,9 @@
 
 #include "ED_asset_shelf.hh"
 #include "ED_buttons.hh"
+#ifdef WITH_SHARIT_TOUCH
+#  include "ED_sharit_frame.hh"
+#endif
 #include "ED_image.hh"
 #include "ED_ime.hh"
 #include "ED_screen.hh"
@@ -1724,13 +1727,28 @@ static void region_rect_recursive(
   }
 
   int alignment = RGN_ALIGN_ENUM_FROM_MASK(region->alignment);
+#ifdef WITH_SHARIT_TOUCH
+  /* SHARiT Classic Touch: regions its native controls replace take no room. */
+  const bool sharit_hidden = ed::sharit::frame_region_hidden(area, region);
+  const bool is_hidden = region_is_hidden(region) || sharit_hidden;
+  if (region->prev == nullptr) {
+    /* The area's first region: Blender's own overlapping regions inside the native controls. */
+    ed::sharit::frame_overlap_rect(area, overlap_remainder);
+  }
+#else
   const bool is_hidden = region_is_hidden(region);
+#endif
 
   /* set here, assuming userpref switching forces to call this again */
   region->overlap = ED_region_is_overlap(area->spacetype, region->regiontype);
 
   /* clear state flags first */
   region->flag &= ~(RGN_FLAG_TOO_SMALL | RGN_FLAG_SIZE_CLAMP_X | RGN_FLAG_SIZE_CLAMP_Y);
+#ifdef WITH_SHARIT_TOUCH
+  if (sharit_hidden) {
+    region->flag |= RGN_FLAG_TOO_SMALL; /* Not drawn (recomputed on every layout). */
+  }
+#endif
   /* user errors */
   if ((region->next == nullptr) && !ELEM(alignment, RGN_ALIGN_QSPLIT, RGN_ALIGN_FLOAT)) {
     alignment = RGN_ALIGN_NONE;
@@ -2150,6 +2168,10 @@ static void area_calc_totrct(const bScreen *screen, ScrArea *area, const rcti *w
   /* for speedup */
   area->winx = BLI_rcti_size_x(&area->totrct) + 1;
   area->winy = BLI_rcti_size_y(&area->totrct) + 1;
+#ifdef WITH_SHARIT_TOUCH
+  /* SHARiT Classic Touch: the frame's run-time rectangle (nothing saved changes). */
+  ed::sharit::frame_area_rect(screen, area, window_rect);
+#endif
 }
 
 /**

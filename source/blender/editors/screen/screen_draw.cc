@@ -6,6 +6,9 @@
  * \ingroup edscr
  */
 
+#ifdef WITH_SHARIT_TOUCH
+#  include "ED_sharit_frame.hh"
+#endif
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 
@@ -119,6 +122,15 @@ void ED_screen_draw_edges(wmWindow *win)
   if (screen->state != SCREENNORMAL) {
     return;
   }
+#ifdef WITH_SHARIT_TOUCH
+  if (ed::sharit::frame_active()) {
+    /* SHARiT Classic Touch: no edges; the window no editor covers (beside the dock) is filled.
+     * The original also clears its edge-animation flag here (g_edges_animating); that flag is a
+     * -=S=- addition not present in this tree, so only the gap fill and the early return are kept. */
+    ed::sharit::frame_draw_gaps(win);
+    return;
+  }
+#endif
 
   if (screen->areabase.is_single() && win->global_areas.areabase.first_ == nullptr) {
     /* Do not show edges on windows without global areas and with only one editor. */

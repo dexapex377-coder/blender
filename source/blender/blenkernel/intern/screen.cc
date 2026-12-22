@@ -1206,10 +1206,21 @@ ScrArea *BKE_screen_find_big_area(const bScreen *screen, const int spacetype, co
   return big;
 }
 
+bool (*BKE_screen_area_frame_find_cb)(const ScrAreaMap *areamap,
+                                      int spacetype,
+                                      const int xy[2],
+                                      ScrArea **r_area) = nullptr;
+
 ScrArea *BKE_screen_area_map_find_area_xy(const ScrAreaMap *areamap,
                                           const int spacetype,
                                           const int xy[2])
 {
+  ScrArea *frame_area = nullptr;
+  if (BKE_screen_area_frame_find_cb &&
+      BKE_screen_area_frame_find_cb(areamap, spacetype, xy, &frame_area))
+  {
+    return frame_area; /* SHARiT Classic Touch (ported from -=S=-). */
+  }
   for (ScrArea &area : areamap->areabase) {
     /* Test area's outer screen verts, not inner `area->totrct`. */
     if (xy[0] >= area.v1->vec.x && xy[0] <= area.v4->vec.x && xy[1] >= area.v1->vec.y &&
