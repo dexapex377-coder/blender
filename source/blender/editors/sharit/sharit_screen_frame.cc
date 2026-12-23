@@ -871,9 +871,16 @@ bool frame_region_hidden(const ScrArea *area, const ARegion *region)
       /* The native tab rail replaces the tab bar. */
       return ELEM(type, RGN_TYPE_HEADER, RGN_TYPE_NAV_BAR);
     case SPACE_OUTLINER:
+#if defined(WITH_APPLE_CROSSPLATFORM)
       /* Its header, unless the display mode isn't native yet (sharit_outliner.mm): then Blender's
        * Outliner, header and all, so the mode can be switched back. */
       return type == RGN_TYPE_HEADER && outliner_area_mode_native(area);
+#else
+      /* No native SHARiT outliner view on Android: Blender's own Outliner stays, header and all
+       * (there is no native mode to switch back from). This also keeps frame_region_hidden from
+       * referencing outliner_area_mode_native, defined only in the iOS sharit_outliner.mm. */
+      return false;
+#endif
     default:
       return false;
   }
