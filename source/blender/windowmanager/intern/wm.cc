@@ -39,6 +39,10 @@
 #include "BKE_screen.hh"
 #include "BKE_workspace.hh"
 
+#ifdef WITH_SHARIT_TOUCH
+#  include "ED_sharit_tick.hh"
+#endif
+
 #include "PRF_profile.hh"
 
 #include "WM_api.hh"
@@ -635,6 +639,14 @@ void WM_main_loop_body(bContext *C)
 {
   /* Get events from ghost, handle window events, add to window queues. */
   wm_window_events_process(C);
+
+#ifdef WITH_SHARIT_TOUCH
+  /* SHARiT Classic Touch's lifecycle (port of -=S-=-, where `WM_main_loop_body` calls
+   * `ed::sharit::main_loop_tick` under `WITH_APPLE_CROSSPLATFORM`): the door's main context,
+   * the frame's per-tick work and the edits native controls queued — between the events and
+   * the handlers, as in the origin. */
+  ed::sharit::main_loop_tick(C);
+#endif
 
   /* Per window, all events to the window, screen, area and region handlers. */
   wm_event_do_handlers(C);

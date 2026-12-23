@@ -60,6 +60,10 @@ set(SRC
   sharit_panel_bind.cc
   sharit_door.cc
   sharit_dialogs.cc
+  # Paso 2.2C: the portable main-loop lifecycle — the tick's run (sharit_main_tick) and the data
+  # generations the door's queued actions are checked against (sharit_data_generation).
+  sharit_main_tick.cc
+  sharit_data_generation.cc
 
   sharit_internal.hh
   sharit_panel_desc.hh
@@ -67,6 +71,7 @@ set(SRC
   sharit_keys.hh
   sharit_panel_bind.hh
   sharit_door.hh
+  ../include/ED_sharit_tick.hh
 )
 
 set(LIB

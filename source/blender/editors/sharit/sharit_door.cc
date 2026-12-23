@@ -358,6 +358,30 @@ bool enter(bContext *C, const Where &where)
 /** \} */
 
 /* -------------------------------------------------------------------- */
+/** \name A Tool's Start
+ * \{ */
+
+static std::function<void(bContext *)> &tool_start_hook()
+{
+  static std::function<void(bContext *)> hook;
+  return hook;
+}
+
+void tool_start_hook_set(std::function<void(bContext *)> hook)
+{
+  tool_start_hook() = std::move(hook);
+}
+
+void tool_start(bContext *C)
+{
+  if (tool_start_hook()) {
+    tool_start_hook()(C);
+  }
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
 /** \name The Main Context
  * \{ */
 
@@ -371,6 +395,99 @@ bContext *context()
 void context_set(bContext *C)
 {
   g_C = C;
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name Run and Drain
+ *
+ * The queue of native controls' actions (Paso 2.2C, the origin's "Run and Read" section of
+ * `sharit_door.mm`): controls never touch Blender directly — they enqueue, and the main loop's
+ * tick runs them (`main_loop_tick` → #drain). The origin's `read`, `inside`, `undo_push` and
+ * `operator_call` are not ported yet: their consumers (the native views) come in a later phase.
+ * (The origin's `GHOST_iosPerfWake()` calls are not ported either: the Android main loop polls
+ * (~5 ms), so a queued action is picked up by the next iteration without a wake.)
+ * \{ */
+
+struct Action {
+  Where where;
+  const void *coalesce_key = nullptr; /* Same key: the newer action replaces the older one. */
+  std::function<void(bContext *)> run;
+  /** #data_generation when it was asked: an action holds pointers into Blender's data as it was
+   * then (a row's binding), and after an undo, a redo or a file load those may be freed. Such an
+   * action is dropped, not run (11-29, a crash: a name still being typed when the file was
+   * loaded again; ending the entry wrote through the old file's pointers). */
+  uint64_t generation = 0;
+};
+
+static std::vector<Action> g_queue;
+static int g_inside = 0;
+
+void run(const Where &where, std::function<void(bContext *)> action, const void *coalesce_key)
+{
+  const uint64_t generation = data_generation();
+  if (coalesce_key) {
+    for (Action &queued : g_queue) {
+      if (queued.coalesce_key == coalesce_key) {
+        queued.where = where;
+        queued.run = std::move(action);
+        queued.generation = generation;
+        return;
+      }
+    }
+  }
+  g_queue.push_back({where, coalesce_key, std::move(action), generation});
+}
+
+bool pending()
+{
+  return !g_queue.empty();
+}
+
+static std::function<void(const void *, const char *)> &drop_hook()
+{
+  static std::function<void(const void *, const char *)> hook;
+  return hook;
+}
+
+void drop_hook_set(std::function<void(const void *coalesce_key, const char *why)> hook)
+{
+  drop_hook() = std::move(hook);
+}
+
+void drain(bContext *C)
+{
+  if (g_queue.empty()) {
+    return;
+  }
+  /* (An action may ask for another: that one waits for the next tick.) */
+  std::vector<Action> queue = std::move(g_queue);
+  g_queue.clear();
+  for (Action &action : queue) {
+    const Scope scope(C, action.where);
+    if (!scope.ok()) {
+      trace("door: an action dropped, its place is gone (kind %d)", int(action.where.kind));
+      if (drop_hook()) {
+        drop_hook()(action.coalesce_key, "its editor or region is gone");
+      }
+      continue;
+    }
+    if (action.generation != data_generation()) {
+      trace("door: an action dropped, Blender's data was replaced since it was asked");
+      if (drop_hook()) {
+        drop_hook()(action.coalesce_key, "an undo, redo or file load came after it was asked");
+      }
+      continue;
+    }
+    if (action.where.tool_start) {
+      tool_start(C);
+    }
+    g_inside++;
+    action.run(C);
+    g_inside--;
+  }
+  /* The actions' notifiers redraw the regions, which refreshes the native views. */
 }
 
 /** \} */
