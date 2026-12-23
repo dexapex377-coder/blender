@@ -18,8 +18,10 @@
  * action is picked up by the next iteration without one.
  */
 
+#include "BLI_listbase_iterator.hh"
 #include "BLI_sharit_dev_switch.hh"
 #include "BKE_global.hh"
+#include "BKE_main.hh"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
