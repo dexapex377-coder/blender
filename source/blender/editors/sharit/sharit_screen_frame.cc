@@ -343,6 +343,27 @@ bool frame_status_bar_hidden()
   return frame_active() && !SHARIT_DEV_SWITCH("touch_statusbar_on_");
 }
 
+/** Whether `area` shows a fullscreen temporary space — Preferences, the file browser
+ * (#ED_screen_temp_space_open): Blender's own fullscreen overlay on top of the workspace, not
+ * one of its editors. The frame leaves those areas be: their geometry and regions are Blender's,
+ * and the native controls that would stand in for them do not exist here. */
+static bool area_is_temp_space(const ScrArea *area)
+{
+  const SpaceLink *sl = area->spacedata.first_as<SpaceLink>();
+  return sl != nullptr && (sl->link_flag & SPACE_FLAG_TYPE_TEMPORARY) != 0;
+}
+
+/** Whether `screen` shows a fullscreen temporary space area. */
+static bool screen_has_temp_space(const bScreen *screen)
+{
+  for (ScrArea &area : const_cast<bScreen *>(screen)->areabase) {
+    if (area_is_temp_space(&area)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** What the frame does with an area of `screen` (global areas included). */
 static Role area_role(const bScreen *screen, const ScrArea *area)
 {
@@ -352,7 +373,13 @@ static Role area_role(const bScreen *screen, const ScrArea *area)
     if (area->spacetype == SPACE_STATUSBAR) {
       return frame_status_bar_hidden() ? Role::Hidden : Role::Keep;
     }
-    return area->spacetype == SPACE_TOPBAR ? Role::Hidden : Role::Keep;
+    if (area->spacetype == SPACE_TOPBAR) {
+      /* While a fullscreen temporary space is up (Preferences, the file browser), Blender's top
+       * bar stays: it carries "Back to Previous" — the only way back until the native top row
+       * (a later phase) stands in for it. */
+      return screen_has_temp_space(screen) ? Role::Keep : Role::Hidden;
+    }
+    return Role::Keep;
   }
   const ScreenRoles roles = screen_roles(screen, true);
   if (area == roles.main) {
@@ -434,6 +461,11 @@ static int shelf_rows(const AssetShelf *shelf)
 void frame_area_rect(const bScreen *screen, ScrArea *area, const rcti *window_rect)
 {
   if (!frame_active() || screen == nullptr) {
+    return;
+  }
+  /* A fullscreen temporary space (Preferences, the file browser) keeps the rectangle Blender
+   * gives it: the frame's roles are for the workspace's editors. */
+  if (area_is_temp_space(area)) {
     return;
   }
   const bScreen *owner = screen;
@@ -682,6 +714,13 @@ bool frame_drawer_sidebar_native(const int spacetype)
 bool frame_region_hidden(const ScrArea *area, const ARegion *region)
 {
   if (!frame_active() || area == nullptr || region == nullptr || ED_area_is_global(area)) {
+    return false;
+  }
+  /* A fullscreen temporary space (Preferences, the file browser) keeps Blender's own regions:
+   * the frame's rules are for the workspace's editors, and the native controls that would
+   * replace them do not exist here — hiding, say, Preferences' navigation left it without
+   * one, and a header-less view under a hidden top bar could not be navigated back from. */
+  if (area_is_temp_space(area)) {
     return false;
   }
   const int type = region->regiontype;
