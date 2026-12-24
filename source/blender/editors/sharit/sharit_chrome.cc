@@ -102,7 +102,7 @@ void chrome_draw(wmWindow *win)
   immUnbindProgram();
 
   /* The label: Blender's own font, as the 3D view's own readouts are drawn (view3d_draw.cc). */
-  const char label[] = IFACE_("Frame All");
+  const char *label = IFACE_("Frame All");
   const size_t label_len = strlen(label);
   const int fontid = BLF_default();
   const float text_size = kTextPt * kPixelsPerPoint;
@@ -137,7 +137,8 @@ static void chrome_request_action(wmWindow *win)
   const door::Where where = door::Where::given(win, area, region);
   trace("chrome: Frame All requested");
   door::run(where, [](bContext *C) {
-    WM_operator_name_call(C, "VIEW3D_OT_view_all", WM_OP_EXEC_DEFAULT, nullptr);
+    WM_operator_name_call(
+        C, "VIEW3D_OT_view_all", wm::OpCallContext::ExecDefault, nullptr, nullptr);
   }, nullptr);
 }
 
