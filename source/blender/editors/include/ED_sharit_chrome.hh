@@ -5,11 +5,12 @@
 /** \file
  * \ingroup editors
  *
- * Classic Touch's chrome (Paso 2.3.A1 of the Android port of -=S-=-): the first native control
- * over the viewport, drawn with Blender's own GPU immediate mode and served by Blender's own
- * WindowManager event dispatch — no UIKit, no parallel UI engine. The full chrome (top row,
- * floating groups, dock, drawer, puck) comes in the later subphases; this is the circuit they
- * will all run on: draw, hit-test, queue, run, redraw.
+ * Classic Touch's chrome host (Android port of -=S-=-): the draw and event entry points of the
+ * Touch chrome over the viewport, drawn with Blender's own GPU immediate mode and served by
+ * Blender's own WindowManager event dispatch — no UIKit, no parallel UI engine. The General Mode
+ * sectors (top row, floating groups, dock, drawer, puck) plug into these two entry points as they
+ * are ported; the circuit they all run on — draw, hit-test, queue, run, redraw — was validated by
+ * the 2.3.A1 prototype, whose single test control has since been removed.
  */
 
 #pragma once

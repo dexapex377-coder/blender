@@ -5,73 +5,196 @@
 /** \file
  * \ingroup edsharit
  *
- * Classic Touch's chrome, first control (Paso 2.3.A1 of the Android port of -=S-=-): one test
- * control over the viewport demonstrating the whole circuit the later subphases' chrome runs on —
- * Blender's GPU immediate mode draws it, WindowManager's own event dispatch offers its events
- * (after the modal handlers, before the viewport's regions), its action goes through the door's
- * queue and runs as a Blender operator in the frame's context, and the redraw follows Blender's
- * own notification path.
+ * Classic Touch's chrome (Android port of -=S-=-, where `sharit_touch_layout.mm` holds it): the
+ * host the frame's hooks call — `chrome_draw` from `ED_screen_draw_edges` (after the frame's gap
+ * fill) and `chrome_handle_event` from `wm_event_do_handlers` (after the modal handlers, before
+ * the region, area and window handlers) — and the shared machinery every sector's controls run
+ * on: the main 3D view's place and context, operators and property edits queued through the door,
+ * and Blender's own menus and popovers opened from native controls.
  *
- * The control runs Blender's own "Frame All" (`VIEW3D_OT_view_all`): no operator of its own is
- * invented. UIKit, Metal and the kit's views are not ported; this is drawn and served with
- * Blender's technologies only (see the 2.3 audit).
+ * The circuit was validated by the 2.3.A1 prototype (Blender's GPU immediate mode draws,
+ * WindowManager's own event dispatch serves, the door's queue runs actions); that prototype's
+ * single test control has been removed, and the General Mode sectors — the top row and the
+ * floating groups first, then the dock, the drawer and the puck — plug into the two entry points
+ * as they are ported.
  */
 
-#include <cstring>
+#include <functional>
+#include <string>
 
-#include "BLF_api.hh"
-#include "BLT_translation.hh"
-#include "BLI_rect.hh"
+#include "BLI_listbase_iterator.hh"
 #include "BKE_context.hh"
+#include "BKE_layer.hh"
 #include "BKE_screen.hh"
+#include "DNA_object_types.h"
+#include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
 #include "ED_screen.hh"
-#include "GPU_immediate.hh"
-#include "GPU_shader.hh"
-#include "WM_api.hh"
-#include "WM_types.hh"
-#include "wm_event_types.hh"
-#include "ED_sharit_chrome.hh"
 #include "ED_sharit_frame.hh"
+#include "RNA_access.hh"
+#include "RNA_path.hh"
+#include "RNA_prototypes.hh"
+#include "WM_api.hh"
+#include "ED_sharit_chrome.hh"
+#include "sharit_chrome.hh"
 #include "sharit_door.hh"
-#include "sharit_internal.hh"
+#include "sharit_panel_bind.hh"
 
 namespace blender::ed::sharit {
 
-/* The frame's own pixel scale: nothing native sets it on Android, so sharit_screen_frame.cc's
- * 2.0 default is what the frame's geometry runs on. The control's geometry, in the frame's
- * points — a card at the bottom right, away from the navigation gizmo (bottom left) and the 3D
- * view's header (top), sized as a touch target. */
-static constexpr float kPixelsPerPoint = 2.0f;
-static constexpr float kMarginPt = 16.0f;
-static constexpr float kWidthPt = 72.0f;
-static constexpr float kHeightPt = 44.0f;
-static constexpr float kBorderPx = 2.0f;
-static constexpr float kTextPt = 15.0f;
+/* -------------------------------------------------------------------- */
+/** \name Blender's side: the main 3D view, its data, operators and menus
+ * \{ */
 
-/* The kit theme's surfaces and accent (SKTheme.m of -=S-=-): the card, the border, and the lit
- * yellow of a selected menu row — read from Blender's own tool-icon data (255, 176, 43), "the
- * one place to change it". */
-static constexpr float kCardColor[4] = {0x1c / 255.0f, 0x1c / 255.0f, 0x1e / 255.0f, 1.0f};
-static constexpr float kBorderColor[4] = {0x2c / 255.0f, 0x2c / 255.0f, 0x2c / 255.0f, 1.0f};
-static constexpr float kAccentColor[4] = {255 / 255.0f, 176 / 255.0f, 43 / 255.0f, 1.0f};
-static constexpr float kTextColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-static constexpr float kAccentTextColor[4] = {0x1c / 255.0f, 0x1c / 255.0f, 0x1e / 255.0f, 1.0f};
-
-/** Whether the control is held down now: set by the events below, drawn here. */
-static bool g_pressed = false;
-
-/** The control's rectangle, in the window's pixels (bottom right). */
-static rcti chrome_control_rect(const wmWindow *win)
+MainView main_view(bContext *C)
 {
-  const int margin = int(kMarginPt * kPixelsPerPoint);
-  const int width = int(kWidthPt * kPixelsPerPoint);
-  const int height = int(kHeightPt * kPixelsPerPoint);
-  const int win_w = WM_window_native_pixel_x(win);
-  const int win_h = WM_window_native_pixel_y(win);
-  return rcti{win_w - margin - width, win_w - margin, win_h - margin - height, win_h - margin};
+  MainView mv;
+  wmWindowManager *wm = CTX_wm_manager(C);
+  mv.win = wm ? static_cast<wmWindow *>(wm->windows.first()) : nullptr;
+  mv.screen = mv.win ? WM_window_get_active_screen(mv.win) : nullptr;
+  mv.area = mv.screen ? frame_main_area(mv.screen) : nullptr;
+  if (mv.area && mv.area->spacetype == SPACE_VIEW3D) {
+    mv.region = BKE_area_find_region_type(mv.area, RGN_TYPE_WINDOW);
+    mv.v3d = reinterpret_cast<View3D *>(mv.area->spacedata.first());
+  }
+  mv.scene = mv.win ? WM_window_get_active_scene(mv.win) : nullptr;
+  return mv;
 }
+
+/** Runs `fn` with Blender's context in the main 3D view (as its header's buttons have). */
+void in_main_view(bContext *C, const std::function<void(const MainView &)> &fn)
+{
+  const MainView mv = main_view(C);
+  if (!mv.win || !mv.area || !mv.region) {
+    return;
+  }
+  /* (The door's name for the same place: the main editor while it is a 3D view.) */
+  const door::Scope scope(C, door::Where::main_view(SPACE_VIEW3D));
+  if (!scope.ok()) {
+    return;
+  }
+  fn(mv);
+}
+
+/** A string in quotes, as an operator's settings take it (`door::OpSettings`). */
+std::string quoted(const std::string &text)
+{
+  return "'" + text + "'";
+}
+
+/** A property of the main view's data, by RNA path from one of its roots. */
+static Binding bind_path(const MainView &mv, const Root root, const char *path)
+{
+  Binding b;
+  if (!mv.scene) {
+    return b;
+  }
+  PointerRNA base;
+  switch (root) {
+    case Root::Scene:
+      base = RNA_id_pointer_create(&mv.scene->id);
+      break;
+    case Root::ToolSettings:
+      base = RNA_pointer_create_discrete(&mv.scene->id, RNA_ToolSettings, mv.scene->toolsettings);
+      break;
+    case Root::View3D:
+      if (!mv.v3d) {
+        return b;
+      }
+      base = RNA_pointer_create_discrete(&mv.screen->id, RNA_SpaceView3D, mv.v3d);
+      break;
+    case Root::ObjectData: {
+      ViewLayer *view_layer = mv.win ? WM_window_get_active_view_layer(mv.win) : nullptr;
+      if (view_layer == nullptr) {
+        return b;
+      }
+      if (bContext *C = door::context()) {
+        BKE_view_layer_synced_ensure(*CTX_data_main(C), mv.scene, view_layer);
+      }
+      Object *ob = BKE_view_layer_active_object_get(view_layer);
+      if (ob == nullptr || ob->data == nullptr) {
+        return b;
+      }
+      base = RNA_id_pointer_create(static_cast<ID *>(ob->data));
+      break;
+    }
+  }
+  PointerRNA r_ptr;
+  PropertyRNA *r_prop = nullptr;
+  int r_index = -1;
+  if (RNA_path_resolve_property_full(&base, path, &r_ptr, &r_prop, &r_index) && r_prop) {
+    b.ptr = r_ptr;
+    b.prop = r_prop;
+    b.index = r_index;
+  }
+  return b;
+}
+
+/** Queues an operator in the main 3D view, with its settings, through the door.
+ *
+ * (The origin re-anchors the popups its controls open to the tapped control, because UIKit
+ * touches do not move Blender's pointer. Here the tap has just put the pointer on the control,
+ * so Blender's own placement opens them from it; the origin's anchoring machinery has no Android
+ * counterpart and is not ported.) */
+void queue_operator(const char *idname, const door::OpSettings &props, const bool invoke)
+{
+  const std::string id = idname;
+  door::run(door::Where::window(), [id, props, invoke](bContext *C) {
+    in_main_view(C, [&](const MainView &mv) {
+      wmOperatorType *ot = WM_operatortype_find(id.c_str(), true);
+      if (ot == nullptr) {
+        return;
+      }
+      /* (A button that starts a tool running on from the cursor: its start is prepared.) */
+      if (ot->modal != nullptr) {
+        door::tool_start(C);
+      }
+      door::operator_call(C, ot, invoke, props);
+    });
+  }, nullptr);
+}
+
+/** Sets an enum or boolean of the main view's data, as its header button does. */
+void queue_set(Root root, const std::string &path, const int value, const bool is_bool)
+{
+  door::run(door::Where::window(), [root, path, value, is_bool](bContext *C) {
+    in_main_view(C, [&](const MainView &mv) {
+      const Binding b = bind_path(mv, root, path.c_str());
+      if (!b.valid()) {
+        return;
+      }
+      if (is_bool) {
+        set_bool(C, b, -1, value != 0);
+      }
+      else {
+        set_enum(C, b, value);
+      }
+      finish_edit(C, b, -1);
+      ED_area_tag_redraw(mv.area);
+    });
+  }, nullptr);
+}
+
+void open_menu(const char *name)
+{
+  queue_operator("WM_OT_call_menu", {{"name", quoted(name)}});
+}
+
+void open_popover(const char *name)
+{
+  /* (The origin shows some of these as native kit popovers where it has them, and Blender's own
+   * then; the Android port has no native panel views yet, so Blender's own open — faithful to the
+   * origin's staged design.) */
+  queue_operator("WM_OT_call_panel", {{"name", quoted(name)}, {"keep_open", "True"}});
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name The chrome's host: draw and events
+ * \{ */
 
 void chrome_draw(wmWindow *win)
 {
@@ -79,119 +202,25 @@ void chrome_draw(wmWindow *win)
   if (!frame_active() || win == nullptr) {
     return;
   }
-  bScreen *screen = WM_window_get_active_screen(win);
-  if (screen == nullptr) {
-    return;
-  }
-  const rcti rect = chrome_control_rect(win);
-
-  /* The border first, then the card inside it — the lit yellow while held. The same immediate
-   * mode the frame's gap fill runs with (frame_draw_gaps). */
-  GPUVertFormat *format = immVertexFormat();
-  const uint pos = GPU_vertformat_attr_add(
-      format, "pos", blender::gpu::VertAttrType::SFLOAT_32_32);
-  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  immUniformColor4fv(kBorderColor);
-  immRectf(pos, float(rect.xmin), float(rect.ymin), float(rect.xmax + 1), float(rect.ymax + 1));
-  immUniformColor4fv(g_pressed ? kAccentColor : kCardColor);
-  immRectf(pos,
-           float(rect.xmin + kBorderPx),
-           float(rect.ymin + kBorderPx),
-           float(rect.xmax + 1 - kBorderPx),
-           float(rect.ymax + 1 - kBorderPx));
-  immUnbindProgram();
-
-  /* The label: Blender's own font, as the 3D view's own readouts are drawn (view3d_draw.cc). */
-  const char *label = IFACE_("Frame All");
-  const size_t label_len = strlen(label);
-  const int fontid = BLF_default();
-  const float text_size = kTextPt * kPixelsPerPoint;
-  BLF_size(fontid, text_size);
-  BLF_color4fv(fontid, g_pressed ? kAccentTextColor : kTextColor);
-  const float text_w = BLF_width(fontid, label, label_len);
-  BLF_draw_default(rect.xmin + (BLI_rcti_size_x(&rect) - text_w) * 0.5f,
-                   rect.ymin + (BLI_rcti_size_y(&rect) - text_size) * 0.5f,
-                   0.0f,
-                   label,
-                   label_len);
-}
-
-/** Redraws the frame's main area — the editor the control floats over — so the pressed state
- * shows at once, whatever the context happened to hold. */
-static void chrome_tag_redraw(wmWindow *win)
-{
-  bScreen *screen = WM_window_get_active_screen(win);
-  ScrArea *area = screen != nullptr ? frame_main_area(screen) : nullptr;
-  if (area != nullptr) {
-    ED_area_tag_redraw(area);
-  }
-}
-
-/** The control's action, through the door's queue: the tap never touches Blender directly —
- * `drain` runs it with the frame's main editor in context, as the origin's controls do. */
-static void chrome_request_action(wmWindow *win)
-{
-  bScreen *screen = WM_window_get_active_screen(win);
-  ScrArea *area = screen != nullptr ? frame_main_area(screen) : nullptr;
-  ARegion *region = area != nullptr ? BKE_area_find_region_type(area, RGN_TYPE_WINDOW) : nullptr;
-  const door::Where where = door::Where::given(win, area, region);
-  trace("chrome: Frame All requested");
-  door::run(where, [](bContext *C) {
-    WM_operator_name_call(
-        C, "VIEW3D_OT_view_all", wm::OpCallContext::ExecDefault, nullptr, nullptr);
-  }, nullptr);
+  /* The sectors draw here as they are ported, over the window's editors. */
 }
 
 bool chrome_handle_event(wmWindow *win, wmEvent *event)
 {
+  /* Classic keeps Blender's own event routing. Turning Touch off mid-interaction must also drop
+   * any state a sector holds (a press, an open menu's bookkeeping), so the gate comes first and
+   * the sectors' own held state is cleared with it. */
   if (!frame_active()) {
-    /* Touch turned off mid-interaction (a style switch, a file load): drop any held state at
-     * once, so the control is not drawn pressed and moves are not swallowed when Touch comes
-     * back. Events keep their normal route in Classic. */
-    g_pressed = false;
     return false;
   }
   if (win == nullptr || event == nullptr) {
     return false;
   }
-  const rcti rect = chrome_control_rect(win);
-  const bool inside = BLI_rcti_isect_pt_v(&rect, event->xy);
-
-  switch (event->type) {
-    case LEFTMOUSE:
-      if (event->val == KM_PRESS) {
-        if (g_pressed) {
-          /* A press arrived while one was held: the earlier release never came (a file load,
-           * a window close). Start over with this one. */
-          g_pressed = false;
-        }
-        if (!inside) {
-          return false;
-        }
-        g_pressed = true;
-        chrome_tag_redraw(win);
-        return true;
-      }
-      if (event->val == KM_RELEASE) {
-        if (!g_pressed) {
-          return false; /* Not this control's press: the viewport's own click. */
-        }
-        g_pressed = false;
-        chrome_tag_redraw(win);
-        if (inside) {
-          chrome_request_action(win);
-        }
-        return true;
-      }
-      return false;
-    case MOUSEMOVE:
-      /* While the control is held, the drag stays on it: the viewport does not orbit under it. */
-      return g_pressed;
-    default:
-      /* Keys, the other buttons and the touch gestures (long-press RMB, two-finger taps,
-       * navigation) are not the chrome's: they keep their normal route untouched. */
-      return false;
-  }
+  /* The sectors hit-test and consume here as they are ported; an event no sector claims returns
+   * false and keeps its normal route to the viewport, gestures untouched. */
+  return false;
 }
+
+/** \} */
 
 }  // namespace blender::ed::sharit

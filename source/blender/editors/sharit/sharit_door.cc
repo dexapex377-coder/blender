@@ -18,6 +18,7 @@
 #include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
 
+#include "BLI_assert.hh"
 #include "BLI_listbase_iterator.hh"
 
 #include "BKE_context.hh"
@@ -488,6 +489,166 @@ void drain(bContext *C)
     g_inside--;
   }
   /* The actions' notifiers redraw the regions, which refreshes the native views. */
+}
+
+bool read(const Where &where, FunctionRef<void(bContext *)> fn)
+{
+  bContext *C = g_C;
+  if (C == nullptr) {
+    return false;
+  }
+  const Scope scope(C, where);
+  if (!scope.ok()) {
+    return false;
+  }
+  fn(C);
+  return true;
+}
+
+bool inside()
+{
+  return g_inside > 0;
+}
+
+void undo_push(bContext *C, const char *name)
+{
+  BLI_assert(inside());
+  ED_undo_push(C, name);
+}
+
+static void settings_fill(bContext *C, PointerRNA &ptr, const OpSettings &settings);
+static void collections_fill(PointerRNA &ptr, const OpCollections &collections);
+
+wmOperatorStatus operator_call(bContext *C,
+                               wmOperatorType *ot,
+                               const bool invoke,
+                               const OpSettings &settings,
+                               const OpCollections &collections)
+{
+  return operator_call(
+      C,
+      ot,
+      invoke ? wm::OpCallContext::InvokeDefault : wm::OpCallContext::ExecDefault,
+      [&](PointerRNA &ptr) {
+        settings_fill(C, ptr, settings);
+        collections_fill(ptr, collections);
+      });
+}
+
+/** One item's property from its numbers; a name the item has not, a kind not listed, or an array
+ * of another length is skipped. */
+static void item_property_fill(
+    PointerRNA &item, const char *name, const std::vector<float> &values)
+{
+  PropertyRNA *prop = RNA_struct_find_property(&item, name);
+  if (prop == nullptr || values.empty()) {
+    return;
+  }
+  const bool is_array = RNA_property_array_check(prop);
+  const int length = is_array ? RNA_property_array_length(&item, prop) : 1;
+  if (int(values.size()) != length) {
+    return;
+  }
+  switch (RNA_property_type(prop)) {
+    case PROP_BOOLEAN:
+      if (is_array) {
+        for (int i = 0; i < length; i++) {
+          RNA_property_boolean_set_index(&item, prop, i, values[i] != 0.0f);
+        }
+      }
+      else {
+        RNA_property_boolean_set(&item, prop, values[0] != 0.0f);
+      }
+      break;
+    case PROP_INT:
+      if (is_array) {
+        for (int i = 0; i < length; i++) {
+          RNA_property_int_set_index(&item, prop, i, int(std::lround(values[i])));
+        }
+      }
+      else {
+        RNA_property_int_set(&item, prop, int(std::lround(values[0])));
+      }
+      break;
+    case PROP_FLOAT:
+      if (is_array) {
+        RNA_property_float_set_array(&item, prop, values.data());
+      }
+      else {
+        RNA_property_float_set(&item, prop, values[0]);
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+static void collections_fill(PointerRNA &ptr, const OpCollections &collections)
+{
+  for (const auto &[name, items] : collections) {
+    PropertyRNA *prop = RNA_struct_find_property(&ptr, name.c_str());
+    if (prop == nullptr || RNA_property_type(prop) != PROP_COLLECTION) {
+      continue;
+    }
+    for (const OpItem &values : items) {
+      PointerRNA item;
+      RNA_property_collection_add(&ptr, prop, &item);
+      for (const auto &[item_name, numbers] : values) {
+        item_property_fill(item, item_name.c_str(), numbers);
+      }
+    }
+  }
+}
+
+static void settings_fill(bContext *C, PointerRNA &ptr, const OpSettings &settings)
+{
+  for (const auto &[name, value] : settings) {
+    PropertyRNA *prop = RNA_struct_find_property(&ptr, name.c_str());
+    if (prop == nullptr) {
+      continue;
+    }
+    /* (Without the quotes of a string or an identifier.) */
+    const std::string text = (value.size() >= 2 && (value.front() == '\'' || value.front() == '"'))
+                                 ? value.substr(1, value.size() - 2)
+                                 : value;
+    switch (RNA_property_type(prop)) {
+      case PROP_BOOLEAN:
+        RNA_property_boolean_set(&ptr, prop, value == "True");
+        break;
+      case PROP_INT:
+        RNA_property_int_set(&ptr, prop, std::atoi(value.c_str()));
+        break;
+      case PROP_FLOAT:
+        RNA_property_float_set(&ptr, prop, float(std::atof(value.c_str())));
+        break;
+      case PROP_ENUM:
+        RNA_enum_set_identifier(C, &ptr, name.c_str(), text.c_str());
+        break;
+      case PROP_STRING:
+        RNA_property_string_set(&ptr, prop, text.c_str());
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+wmOperatorStatus operator_call(bContext *C,
+                               wmOperatorType *ot,
+                               const wm::OpCallContext context,
+                               const FunctionRef<void(PointerRNA &)> fill)
+{
+  BLI_assert(inside());
+  if (ot == nullptr) {
+    return OPERATOR_CANCELLED;
+  }
+  PointerRNA ptr = WM_operator_properties_create_ptr(ot);
+  if (fill) {
+    fill(ptr);
+  }
+  const wmOperatorStatus status = WM_operator_name_call_ptr(C, ot, context, &ptr, nullptr);
+  WM_operator_properties_free(&ptr);
+  return status;
 }
 
 /** \} */
