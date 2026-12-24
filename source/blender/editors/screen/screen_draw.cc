@@ -7,6 +7,7 @@
  */
 
 #ifdef WITH_SHARIT_TOUCH
+#  include "ED_sharit_chrome.hh"
 #  include "ED_sharit_frame.hh"
 #endif
 #include "ED_screen.hh"
@@ -128,6 +129,8 @@ void ED_screen_draw_edges(wmWindow *win)
      * The original also clears its edge-animation flag here (g_edges_animating); that flag is a
      * -=S=- addition not present in this tree, so only the gap fill and the early return are kept. */
     ed::sharit::frame_draw_gaps(win);
+    /* The Touch chrome draws over the window's editors, after the frame's gaps. */
+    ed::sharit::chrome_draw(win);
     return;
   }
 #endif

@@ -64,6 +64,9 @@ set(SRC
   # generations the door's queued actions are checked against (sharit_data_generation).
   sharit_main_tick.cc
   sharit_data_generation.cc
+  # Paso 2.3.A1: the Touch chrome's first control — drawn with Blender's GPU immediate mode,
+  # served by WindowManager's own event dispatch, its action through the door's queue.
+  sharit_chrome.cc
 
   sharit_internal.hh
   sharit_panel_desc.hh
@@ -72,6 +75,7 @@ set(SRC
   sharit_panel_bind.hh
   sharit_door.hh
   ../include/ED_sharit_tick.hh
+  ../include/ED_sharit_chrome.hh
 )
 
 set(LIB
@@ -79,6 +83,9 @@ set(LIB
   # RNA_*, BPY_* and ED_* symbols (beyond the ED_area cycle below) resolve at the final Blender
   # link, as in the origin, whose library lists no makesrna/python library either.
   PRIVATE bf::animrig
+  # Paso 2.3.A1: the chrome's labels are drawn with Blender's own font (BLF), as the origin's
+  # library links blenfont too.
+  PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
   PRIVATE bf::blenloader

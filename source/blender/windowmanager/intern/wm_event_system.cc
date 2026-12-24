@@ -64,6 +64,9 @@
 #include "ED_render.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
+#ifdef WITH_SHARIT_TOUCH
+#  include "ED_sharit_chrome.hh"
+#endif
 #include "ED_time_scrub_ui.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
@@ -4544,6 +4547,19 @@ void wm_event_do_handlers(bContext *C)
          * ordinary mouse key-maps. The trackpad half will perform view navigation. */
         action |= WM_HANDLER_BREAK;
       }
+
+#ifdef WITH_SHARIT_TOUCH
+      /* SHARiT Classic Touch's chrome (Paso 2.3.A1): its controls are offered the event only
+       * when no earlier stage consumed it — the same `(action & WM_HANDLER_BREAK) == 0` condition
+       * the region, area and window stages below run under. Popups block all events while up, so
+       * a tap on a control while one is open belongs to closing the popup, not to the control;
+       * modal operators and the filters above keep their priority the same way. A consumed event
+       * keeps the later stages from it; everything else routes on untouched. */
+      if ((action & WM_HANDLER_BREAK) == 0 &&
+          ed::sharit::chrome_handle_event(&win, event)) {
+        action |= WM_HANDLER_BREAK;
+      }
+#endif
 
       /* Check for a tool-tip. */
       if (screen == WM_window_get_active_screen(&win)) {
