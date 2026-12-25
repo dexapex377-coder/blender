@@ -76,6 +76,7 @@ static constexpr float kWorkIconPt = 20.0f;      /* The workspace button's icon.
 static constexpr float kWorkGapPt = 6.0f;        /* Its icon-to-title gap. */
 static constexpr float kWorkPadPt = 12.0f;       /* Its side padding. */
 static constexpr float kWorkMinPt = 44.0f;       /* Its smallest width. */
+static constexpr float kItemMinPt = 28.0f;       /* A compressed item's touch floor (56 px). */
 static constexpr float kRowFadeAlpha = 0.85f;    /* The gradient's top (the origin's 0.85 black). */
 static constexpr int kRowFadeStrips = 16;
 
@@ -176,17 +177,32 @@ static bool toprow_file_saved()
   return (wm == nullptr) ? true : wm->file_saved;
 }
 
-static Rects toprow_rects(const wmWindow *win)
+/** One degradation level of the row's knobs, in the origin's points. The origin's AutoLayout
+ * degraded under pressure with its centring a hair below required ("the gaps to the groups win
+ * where the row is narrow", `sharit_touch_layout.mm`); here the ladder is explicit and
+ * deterministic, and the centring never moves: the workspace stays on the window's middle, so
+ * the file's room gives way first (its label is left out where the room cannot hold it), then
+ * the paddings and gaps, then the widths, down to the 56 px touch floor. */
+struct RowKnobs {
+  float margin_pt;   /* The groups' margin from the window's ends. */
+  float pad_pt;      /* A group's inner side padding. */
+  float item_pt;     /* An icon button's width. */
+  float work_pad_pt; /* The workspace button's side padding. */
+  float gap_pt;      /* Its icon-to-title gap. */
+};
+
+/** The row's rects at one level of the knobs: the groups anchored to their ends, the workspace
+ * on the window's middle, the file's room between the button and the right group. */
+static Rects toprow_build_rects(const int win_w, const int win_h, const RowKnobs &k,
+                                const float title_w)
 {
   const float s = kPixelsPerPoint;
-  const int win_w = WM_window_native_pixel_x(win);
-  const int win_h = WM_window_native_pixel_y(win);
   Rects r;
   const int row_h = int(kTopRowPt * s);
   const int item_h = int(kTopItemPt * s);
-  const int item_w = int(kTopIconWidthPt * s);
-  const int pad = int(kGroupPaddingPt * s);
-  const int margin = int(kEdgeMarginPt * s);
+  const int item_w = int(k.item_pt * s);
+  const int pad = int(k.pad_pt * s);
+  const int margin = int(k.margin_pt * s);
 
   /* The row: the window's full width at its top. */
   BLI_rcti_init(&r.row, 0, win_w, win_h - row_h, win_h);
@@ -215,13 +231,9 @@ static Rects toprow_rects(const wmWindow *win)
   }
 
   /* The workspace button: the window's middle, its width from its title. */
-  const std::string ws_name = toprow_workspace_name(win);
-  const int title_px = int(kTitlePt * s);
-  BLF_size(BLF_default(), title_px);
-  const float title_w = BLF_width(BLF_default(), ws_name.c_str(), ws_name.size());
   const float icon_w = kWorkIconPt * s;
-  const float gap = kWorkGapPt * s;
-  const float work_pad = kWorkPadPt * s;
+  const float gap = k.gap_pt * s;
+  const float work_pad = k.work_pad_pt * s;
   int work_w = int(icon_w + gap + title_w + 2.0f * work_pad);
   work_w = std::max(work_w, int(kWorkMinPt * s));
   const int cx = win_w / 2;
@@ -231,6 +243,55 @@ static Rects toprow_rects(const wmWindow *win)
   /* The room between the button and the right group. */
   BLI_rcti_init(&r.room, r.work_button.xmax, r.right_card.xmin, y0, y1);
   return r;
+}
+
+/** Whether the distribution stands: neither gap negative — no control overlaps another, and the
+ * file's room is never negative. The left gap is always the tighter one (the left group is wider
+ * than the right by three items), but both are checked. */
+static bool toprow_row_fits(const Rects &r)
+{
+  return (r.work_button.xmin - r.left_card.xmax) >= 0 &&
+         (r.right_card.xmin - r.work_button.xmax) >= 0;
+}
+
+static Rects toprow_rects(const wmWindow *win)
+{
+  const int win_w = WM_window_native_pixel_x(win);
+  const int win_h = WM_window_native_pixel_y(win);
+  const std::string ws_name = toprow_workspace_name(win);
+  BLF_size(BLF_default(), int(kTitlePt * kPixelsPerPoint));
+  const float title_w = BLF_width(BLF_default(), ws_name.c_str(), ws_name.size());
+
+  static const RowKnobs ladder[] = {
+      {kEdgeMarginPt, kGroupPaddingPt, kTopIconWidthPt, kWorkPadPt, kWorkGapPt},
+      {kEdgeMarginPt, 0.0f, kTopIconWidthPt, 6.0f, 3.0f},
+      {8.0f, 0.0f, kTopIconWidthPt, 4.0f, 2.0f},
+      {6.0f, 0.0f, kTopIconWidthPt, 4.0f, 2.0f},
+  };
+  for (const RowKnobs &k : ladder) {
+    Rects r = toprow_build_rects(win_w, win_h, k, title_w);
+    if (toprow_row_fits(r)) {
+      return r;
+    }
+  }
+  /* The widths adapt proportionally: the widest item the window affords, down to the floor. */
+  const float s = kPixelsPerPoint;
+  RowKnobs k = {6.0f, 0.0f, kTopIconWidthPt, 4.0f, 2.0f};
+  {
+    const Rects probe = toprow_build_rects(win_w, win_h, k, title_w);
+    const float work_w = float(probe.work_button.xmax - probe.work_button.xmin);
+    const float item_px =
+        (win_w / 2.0f - work_w / 2.0f - float(int(k.margin_pt * s))) / 7.0f;
+    k.item_pt = std::clamp(item_px / s, kItemMinPt, kTopIconWidthPt);
+  }
+  Rects r = toprow_build_rects(win_w, win_h, k, title_w);
+  if (toprow_row_fits(r)) {
+    return r;
+  }
+  /* The floors: below the feasible range (~900 px) no distribution centres all twelve controls
+   * without overlap; the floors stand as the deterministic best effort. */
+  k.item_pt = kItemMinPt;
+  return toprow_build_rects(win_w, win_h, k, title_w);
 }
 
 static Control toprow_hit(const Rects &r, const int xy[2])
@@ -489,9 +550,13 @@ void toprow_draw(wmWindow *win)
     BLF_size(fontid, int(size));
     BLF_color4fv(fontid, kFileLabelColor);
     const float tw = BLF_width(fontid, text.c_str(), text.size());
-    const float x = (r.room.xmin + r.room.xmax - tw) * 0.5f;
-    BLF_draw_default(x, r.room.ymin + (BLI_rcti_size_y(&r.room) - size) * 0.5f, 0.0f,
-                     text.c_str(), text.size());
+    /* The first thing the row's pressure gives way to — the origin's label compressed with its
+     * room: where the room cannot hold the name, it is left out rather than overlapping. */
+    if (tw <= float(BLI_rcti_size_x(&r.room))) {
+      const float x = (r.room.xmin + r.room.xmax - tw) * 0.5f;
+      BLF_draw_default(x, r.room.ymin + (BLI_rcti_size_y(&r.room) - size) * 0.5f, 0.0f,
+                       text.c_str(), text.size());
+    }
   }
 }
 
