@@ -153,7 +153,7 @@ void queue_operator(const char *idname, const door::OpSettings &props, const boo
 {
   const std::string id = idname;
   door::run(door::Where::window(), [id, props, invoke](bContext *C) {
-    in_main_view(C, [&](const MainView &mv) {
+    in_main_view(C, [&](const MainView &) {
       wmOperatorType *ot = WM_operatortype_find(id.c_str(), true);
       if (ot == nullptr) {
         return;
@@ -283,8 +283,7 @@ static ui::Block *popup_list_block(bContext *C, ARegion *region, void *arg)
 
 static void popup_list_args_free(void *arg)
 {
-  static_cast<PopupListArgs *>(arg)->~PopupListArgs();
-  MEM_freeN(arg);
+  MEM_delete(static_cast<PopupListArgs *>(arg));
 }
 
 void popup_list(bContext *C,

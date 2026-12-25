@@ -259,7 +259,7 @@ static void toprow_tag_redraw(wmWindow *win)
 static void toprow_workspace_popup()
 {
   door::run(door::Where::window(), [](bContext *C) {
-    in_main_view(C, [](const MainView &) {
+    in_main_view(C, [C](const MainView &) {
       Main *bmain = CTX_data_main(C);
       if (bmain == nullptr) {
         return;
@@ -291,7 +291,7 @@ static void toprow_workspace_popup()
 static void toprow_scene_popup()
 {
   door::run(door::Where::window(), [](bContext *C) {
-    in_main_view(C, [](const MainView &) {
+    in_main_view(C, [C](const MainView &) {
       Main *bmain = CTX_data_main(C);
       if (bmain == nullptr) {
         return;
@@ -390,16 +390,16 @@ void toprow_draw(wmWindow *win)
 
   /* The groups' cards and the workspace button: the theme's card colour, solid and rounded as the
    * kit's sections, until the glass compositing arrives. */
-  draw_roundbox_corner_set(CNR_ALL);
+  draw_roundbox_corner_set(ui::CNR_ALL);
   {
     const float rad = kSectionCornerPt * s;
     rctf card;
     BLI_rctf_rcti_copy(&card, &r.left_card);
-    draw_roundbox_4fv(&card, true, rad, kCardColor);
+    ui::draw_roundbox_4fv(&card, true, rad, kCardColor);
     BLI_rctf_rcti_copy(&card, &r.right_card);
-    draw_roundbox_4fv(&card, true, rad, kCardColor);
+    ui::draw_roundbox_4fv(&card, true, rad, kCardColor);
     BLI_rctf_rcti_copy(&card, &r.work_button);
-    draw_roundbox_4fv(&card, true, rad, kCardColor);
+    ui::draw_roundbox_4fv(&card, true, rad, kCardColor);
   }
 
   /* The held control: a lit chip of the accent under its glyph, as the kit's press showed. */
@@ -411,7 +411,7 @@ void toprow_draw(wmWindow *win)
                   item.ymax - inset);
     rctf chip;
     BLI_rctf_rcti_copy(&chip, &chip_i);
-    draw_roundbox_4fv(&chip, true, 8.0f * s, kAccentChip);
+    ui::draw_roundbox_4fv(&chip, true, 8.0f * s, kAccentChip);
   }
 
   /* The icon buttons: Blender's own icons, drawn as the file browser draws its own. */
