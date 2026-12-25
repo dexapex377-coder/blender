@@ -426,7 +426,10 @@ void toprow_draw(wmWindow *win)
       const rcti &item = r.item[int(c)];
       const float x = (item.xmin + item.xmax - glyph) * 0.5f;
       const float y = (item.ymin + item.ymax - glyph) * 0.5f;
-      ui::icon_draw_ex(x, y, control_icon(c), UI_INV_SCALE_FAC, 1.0f, 0.0f, nullptr, false,
+      /* Fixed pixels, as the whole chrome: aspect 1.0 draws the glyph at its scale's pixels.
+       * (UI_INV_SCALE_FAC grew them by U.scale_factor — 1.83 on Android — overflowing the
+       * cards; the origin's kit glyphs were fixed points too.) */
+      ui::icon_draw_ex(x, y, control_icon(c), 1.0f, 1.0f, 0.0f, nullptr, false,
                        UI_NO_ICON_OVERLAY_TEXT, false, icon_scale);
     }
   }
@@ -463,7 +466,7 @@ void toprow_draw(wmWindow *win)
     ui::icon_draw_ex(x,
                      cy - icon_size * 0.5f,
                      ICON_WORKSPACE,
-                     UI_INV_SCALE_FAC,
+                     1.0f, /* Fixed pixels, as the icon buttons. */
                      1.0f,
                      0.0f,
                      nullptr,
