@@ -29,6 +29,7 @@
 #include "WM_api.hh"
 #include "ED_sharit_frame.hh"
 #include "ED_sharit_tick.hh"
+#include "sharit_chrome.hh"
 #include "sharit_door.hh"
 #include "sharit_internal.hh"
 
@@ -72,6 +73,9 @@ void main_loop_tick(bContext *C)
   panels_were_on = panels_on;
   frame_register();
   frame_tick();
+  /* The chrome's part: what it reserves at the window's top, and a redraw when a label's state
+   * changed (the file's name, the workspace). */
+  chrome_tick(C);
   /* (The actions' notifiers redraw the region, which refreshes the native panel.) */
   door::drain(C);
 }

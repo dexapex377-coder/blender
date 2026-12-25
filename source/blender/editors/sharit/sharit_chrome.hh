@@ -19,6 +19,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "sharit_door.hh"
 
@@ -29,6 +30,7 @@ struct bScreen;
 struct Scene;
 struct ScrArea;
 struct View3D;
+struct wmEvent;
 struct wmWindow;
 }  // namespace blender
 
@@ -73,5 +75,28 @@ void open_menu(const char *name);
 
 /** Opens one of Blender's own header popovers (`VIEW3D_PT_...`), kept open. */
 void open_popover(const char *name);
+
+/** A list of named choices as one of Blender's own popups: each item runs `pick` with its name
+ * once chosen (after the popup closed). The chrome's two lists that are not Blender's own menus
+ * — the workspace's and the scene's — open through it. */
+void popup_list(bContext *C,
+                std::vector<std::string> names,
+                int icon_id,
+                std::function<void(const std::string &name)> pick);
+
+/* --- The chrome's tick and its sectors --- */
+
+/** The chrome's part of the main loop: publishes the chrome's extents to the frame and redraws
+ * when a label's state changed (the file's name, the workspace). Runs from `main_loop_tick`. */
+void chrome_tick(bContext *C);
+
+/** The top row (the General Mode chrome's first sector, from `sharit_touch_layout.mm`): drawn by
+ * `chrome_draw`, served by `chrome_handle_event`, reset when Touch turns off. */
+void toprow_draw(wmWindow *win);
+bool toprow_handle_event(wmWindow *win, wmEvent *event);
+void toprow_reset();
+
+/** The top row's height in points: what the frame's chrome reserves at the window's top. */
+float toprow_height_pt();
 
 }  // namespace blender::ed::sharit

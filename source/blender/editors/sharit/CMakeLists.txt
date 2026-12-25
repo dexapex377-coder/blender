@@ -69,6 +69,10 @@ set(SRC
   # property edits queued through the door, Blender's own menus and popovers). The 2.3.A1
   # prototype's test control was removed; the sectors plug into the host as they are ported.
   sharit_chrome.cc
+  # The General Mode chrome's first sector: the top row (S mark, file menu buttons, the ≡ editor
+  # menus, the workspace button and the file's name, Scene/Render/Help/Preferences), from
+  # -=S-=-'s sharit_touch_layout.mm.
+  sharit_chrome_toprow.cc
 
   sharit_internal.hh
   sharit_panel_desc.hh
