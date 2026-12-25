@@ -39,6 +39,7 @@ class GHOST_WindowAndroid : public GHOST_Window {
 
   void getWindowBounds(GHOST_Rect &bounds) const override;
   void getClientBounds(GHOST_Rect &bounds) const override;
+  void getSafeArea(GHOST_Rect &bounds) const override;
 
   GHOST_TSuccess setClientWidth(uint32_t width) override;
   GHOST_TSuccess setClientHeight(uint32_t height) override;

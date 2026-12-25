@@ -313,9 +313,15 @@ void chrome_tick(bContext *C)
     toprow_reset();
     return;
   }
-  /* The top row is the chrome for now: it ends at its height down the window (the origin publishes
-   * the same; the floating groups will extend it when they are ported). */
-  frame_set_chrome(toprow_height_pt(), 0.0f, 0.0f);
+  /* The top row is the chrome for now: it ends at its height down the window, plus the safe
+   * area's top inset — the row's controls sit below the system bars and the cutout (the origin
+   * anchors its row to `safe.top` the same way), so the frame reserves the same band and the
+   * editors below start under it. The floating groups will extend it when they are ported. */
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *win = (wm != nullptr) ? wm->windows.first() : nullptr;
+  frame_set_chrome(toprow_height_pt() + (win != nullptr ? toprow_safe_top_pt(win) : 0.0f),
+                   0.0f,
+                   0.0f);
 
   /* A label's state that changed since the last draw: redraw, so the chrome follows Blender (the
    * origin refreshed its controls a few times a second; this redraws only on a change). */
@@ -323,8 +329,6 @@ void chrome_tick(bContext *C)
   if (bmain == nullptr) {
     return;
   }
-  wmWindowManager *wm = CTX_wm_manager(C);
-  wmWindow *win = (wm != nullptr) ? wm->windows.first() : nullptr;
   WorkSpace *ws = (win != nullptr) ? WM_window_get_active_workspace(win) : nullptr;
   const std::string ws_name = (ws != nullptr) ? std::string(ws->id.name + 2) : std::string();
   const char *path = BKE_main_blendfile_path(bmain);

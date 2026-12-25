@@ -177,6 +177,31 @@ static bool toprow_file_saved()
   return (wm == nullptr) ? true : wm->file_saved;
 }
 
+/* --- Safe area (RC-3) --- */
+
+/** How far Android's system bars and the display cutout reach in from the window's physical
+ * edges, in buffer pixels. The WM's own safe-area calc provides them (scaled by the native pixel
+ * size — 1.0 here — and already flipped to Y-up), so no second conversion lives here. Zero until
+ * Android has reported any: the row then sits against the window's top, the previous behaviour. */
+struct SafeEdges {
+  int top = 0;
+  int left = 0;
+  int right = 0;
+};
+
+static SafeEdges toprow_safe_edges(const wmWindow *win)
+{
+  rcti safe;
+  WM_window_safe_area_calc(win, &safe);
+  const int win_w = WM_window_native_pixel_x(win);
+  const int win_h = WM_window_native_pixel_y(win);
+  SafeEdges e;
+  e.top = std::max(0, win_h - safe.ymax);
+  e.left = std::max(0, safe.xmin);
+  e.right = std::max(0, win_w - safe.xmax);
+  return e;
+}
+
 /** One degradation level of the row's knobs, in the origin's points. The origin's AutoLayout
  * degraded under pressure with its centring a hair below required ("the gaps to the groups win
  * where the row is narrow", `sharit_touch_layout.mm`); here the ladder is explicit and
@@ -192,9 +217,12 @@ struct RowKnobs {
 };
 
 /** The row's rects at one level of the knobs: the groups anchored to their ends, the workspace
- * on the window's middle, the file's room between the button and the right group. */
+ * on the window's middle, the file's room between the button and the right group. The margins
+ * are measured from the safe area's edges and the controls' band sits below the safe area's top
+ * (the origin anchors its row to `safe.top` and its groups to `safe.leading/trailing` the same
+ * way); the row's glass still reaches the window's physical top, behind the system bars. */
 static Rects toprow_build_rects(const int win_w, const int win_h, const RowKnobs &k,
-                                const float title_w)
+                                const float title_w, const SafeEdges &edges)
 {
   const float s = kPixelsPerPoint;
   Rects r;
@@ -202,28 +230,34 @@ static Rects toprow_build_rects(const int win_w, const int win_h, const RowKnobs
   const int item_h = int(kTopItemPt * s);
   const int item_w = int(k.item_pt * s);
   const int pad = int(k.pad_pt * s);
-  const int margin = int(k.margin_pt * s);
 
-  /* The row: the window's full width at its top. */
-  BLI_rcti_init(&r.row, 0, win_w, win_h - row_h, win_h);
-  /* The items' band: the groups' height centred in the row (the origin keeps 1 pt each side). */
-  const int y0 = win_h - row_h + (row_h - item_h) / 2;
+  /* The row band: the window's full width from its physical top, the safe area's top inset and
+   * the 40 pt row below it. */
+  BLI_rcti_init(&r.row, 0, win_w, win_h - (edges.top + row_h), win_h);
+  /* The items' band: the groups' height centred in the row's content band under the safe area
+   * (the origin keeps 1 pt each side). */
+  const int y_base = win_h - edges.top;
+  const int y0 = y_base - row_h + (row_h - item_h) / 2;
   const int y1 = y0 + item_h;
 
-  /* The left group: the mark, New, Open, Save, Import, Export, the ≡ menus. */
+  /* The left group: the mark, New, Open, Save, Import, Export, the ≡ menus. Its margin runs from
+   * the safe area's left edge (the origin: `safe.leading + 12 pt`). */
   constexpr int left_n = 7;
+  const int margin_l = edges.left + int(k.margin_pt * s);
   const int left_w = left_n * item_w + 2 * pad;
-  BLI_rcti_init(&r.left_card, margin, margin + left_w, y0, y1);
+  BLI_rcti_init(&r.left_card, margin_l, margin_l + left_w, y0, y1);
   for (int i = 0; i < left_n; i++) {
-    BLI_rcti_init(&r.item[i], margin + pad + i * item_w, margin + pad + (i + 1) * item_w, y0, y1);
+    BLI_rcti_init(
+        &r.item[i], margin_l + pad + i * item_w, margin_l + pad + (i + 1) * item_w, y0, y1);
   }
 
-  /* The right group: Scene, Render, Help, Preferences. */
+  /* The right group: Scene, Render, Help, Preferences (the origin: `safe.trailing − 12 pt`). */
   constexpr int right_n = 4;
   const Control right_controls[right_n] = {
       Control::Scene, Control::Render, Control::Help, Control::Preferences};
   const int right_w = right_n * item_w + 2 * pad;
-  const int right_x0 = win_w - margin - right_w;
+  const int margin_r = edges.right + int(k.margin_pt * s);
+  const int right_x0 = win_w - margin_r - right_w;
   BLI_rcti_init(&r.right_card, right_x0, right_x0 + right_w, y0, y1);
   for (int i = 0; i < right_n; i++) {
     const int x = right_x0 + pad + i * item_w;
@@ -258,6 +292,7 @@ static Rects toprow_rects(const wmWindow *win)
 {
   const int win_w = WM_window_native_pixel_x(win);
   const int win_h = WM_window_native_pixel_y(win);
+  const SafeEdges edges = toprow_safe_edges(win);
   const std::string ws_name = toprow_workspace_name(win);
   BLF_size(BLF_default(), int(kTitlePt * kPixelsPerPoint));
   const float title_w = BLF_width(BLF_default(), ws_name.c_str(), ws_name.size());
@@ -269,7 +304,7 @@ static Rects toprow_rects(const wmWindow *win)
       {6.0f, 0.0f, kTopIconWidthPt, 4.0f, 2.0f},
   };
   for (const RowKnobs &k : ladder) {
-    Rects r = toprow_build_rects(win_w, win_h, k, title_w);
+    Rects r = toprow_build_rects(win_w, win_h, k, title_w, edges);
     if (toprow_row_fits(r)) {
       return r;
     }
@@ -278,20 +313,20 @@ static Rects toprow_rects(const wmWindow *win)
   const float s = kPixelsPerPoint;
   RowKnobs k = {6.0f, 0.0f, kTopIconWidthPt, 4.0f, 2.0f};
   {
-    const Rects probe = toprow_build_rects(win_w, win_h, k, title_w);
+    const Rects probe = toprow_build_rects(win_w, win_h, k, title_w, edges);
     const float work_w = float(probe.work_button.xmax - probe.work_button.xmin);
     const float item_px =
-        (win_w / 2.0f - work_w / 2.0f - float(int(k.margin_pt * s))) / 7.0f;
+        (win_w / 2.0f - work_w / 2.0f - float(edges.left + int(k.margin_pt * s))) / 7.0f;
     k.item_pt = std::clamp(item_px / s, kItemMinPt, kTopIconWidthPt);
   }
-  Rects r = toprow_build_rects(win_w, win_h, k, title_w);
+  Rects r = toprow_build_rects(win_w, win_h, k, title_w, edges);
   if (toprow_row_fits(r)) {
     return r;
   }
   /* The floors: below the feasible range (~900 px) no distribution centres all twelve controls
    * without overlap; the floors stand as the deterministic best effort. */
   k.item_pt = kItemMinPt;
-  return toprow_build_rects(win_w, win_h, k, title_w);
+  return toprow_build_rects(win_w, win_h, k, title_w, edges);
 }
 
 static Control toprow_hit(const Rects &r, const int xy[2])
@@ -610,6 +645,11 @@ void toprow_reset()
 float toprow_height_pt()
 {
   return kTopRowPt;
+}
+
+float toprow_safe_top_pt(const wmWindow *win)
+{
+  return float(toprow_safe_edges(win).top) / kPixelsPerPoint;
 }
 
 }  // namespace blender::ed::sharit

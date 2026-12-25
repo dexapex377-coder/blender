@@ -210,6 +210,10 @@ GHOST_TSuccess GHOST_SystemAndroid::disposeContext(GHOST_IContext *context)
 void GHOST_SystemAndroid::handleNativeWindowInit(android_app *app)
 {
   app_ = app;
+  /* Seed the safe area from Java's latch: the insets' first dispatch can land before the native
+   * side is up (its push then had nowhere to go), and by the time the surface exists the decor
+   * view has already reported them. */
+  pullSafeAreaInsets();
   __android_log_print(ANDROID_LOG_INFO,
                       "blender-surface",
                       "INIT_WINDOW window=%p ghost_window=%p",
@@ -253,6 +257,9 @@ void GHOST_SystemAndroid::handleNativeWindowResize()
   if (!window_ || !app_ || !app_->window) {
     return;
   }
+  /* Resync the safe area after a configuration change: the rotation keeps the same ANativeWindow
+   * but the insets of the new geometry are asked for again, in case a push was missed. */
+  pullSafeAreaInsets();
   /* Rotation keeps the same ANativeWindow but swaps its dimensions. Going back
    * through setNativeWindow() is what rebuilds the Vulkan surface and swapchain
    * for the new geometry; presenting to the old one gives a stretched or
@@ -765,14 +772,28 @@ void GHOST_SystemAndroid::drainJavaInput()
   std::vector<std::string> text;
   std::vector<JavaKeyEvent> keys;
   std::vector<std::string> open_files;
+  int32_t safe_insets[4] = {0, 0, 0, 0};
+  bool safe_insets_pending = false;
   {
     std::scoped_lock lock(java_input_mutex_);
-    if (java_text_.empty() && java_keys_.empty() && java_open_files_.empty()) {
+    if (java_safe_insets_pending_) {
+      safe_insets[0] = java_safe_insets_[0];
+      safe_insets[1] = java_safe_insets_[1];
+      safe_insets[2] = java_safe_insets_[2];
+      safe_insets[3] = java_safe_insets_[3];
+      safe_insets_pending = true;
+      java_safe_insets_pending_ = false;
+    }
+    if (java_text_.empty() && java_keys_.empty() && java_open_files_.empty() &&
+        !safe_insets_pending) {
       return;
     }
     text.swap(java_text_);
     keys.swap(java_keys_);
     open_files.swap(java_open_files_);
+  }
+  if (safe_insets_pending) {
+    applySafeAreaInsets(safe_insets);
   }
   for (const std::string &path : open_files) {
     /* wm_window.cc drops events without a window; before the surface exists there is
@@ -964,6 +985,79 @@ void GHOST_SystemAndroid::putClipboard(const char *buffer, bool /*selection*/) c
   env->CallVoidMethod(manager, set_clip, clip);
   env->DeleteLocalRef(label);
   env->DeleteLocalRef(text);
+}
+
+/* --- Safe-area insets (RC-3): Android's system bars and display cutout, from the Java
+ * WindowInsets listener to the windows' safe area. --- */
+
+void GHOST_SystemAndroid::handleSafeAreaInsets(const int32_t top, const int32_t bottom,
+                                               const int32_t left, const int32_t right)
+{
+  /* Java thread: park the latest reservation for processEvents() to apply — the event queue and
+   * the window state belong to the Blender thread. Last value wins; the Java side asks for the
+   * insets as if the bars were visible, so immersive sticky never empties them. */
+  std::scoped_lock lock(java_input_mutex_);
+  java_safe_insets_[0] = top;
+  java_safe_insets_[1] = bottom;
+  java_safe_insets_[2] = left;
+  java_safe_insets_[3] = right;
+  java_safe_insets_pending_ = true;
+}
+
+void GHOST_SystemAndroid::applySafeAreaInsets(const int32_t values[4])
+{
+  /* Blender thread: framework pixels to buffer pixels — the same divisor the window geometry
+   * uses, and the only conversion (the WM's safe-area calc scales by the native pixel size,
+   * 1.0 here, and flips Y) — plus a repaint nudge when the values moved, the way the resize
+   * path does, so the chrome follows the insets while idle. */
+  const uint32_t divisor = GHOST_android_render_scale_divisor();
+  bool changed = false;
+  for (int i = 0; i < 4; i++) {
+    const int32_t value = values[i] / int32_t(divisor);
+    if (safe_insets_px_[i].load(std::memory_order_relaxed) != value) {
+      safe_insets_px_[i].store(value, std::memory_order_relaxed);
+      changed = true;
+    }
+  }
+  if (changed && window_ != nullptr) {
+    pushEvent(std::make_unique<GHOST_Event>(getMilliSeconds(), GHOST_kEventWindowUpdate, window_));
+  }
+}
+
+void GHOST_SystemAndroid::getSafeAreaInsets(int32_t out[4]) const
+{
+  for (int i = 0; i < 4; i++) {
+    out[i] = safe_insets_px_[i].load(std::memory_order_relaxed);
+  }
+}
+
+void GHOST_SystemAndroid::pullSafeAreaInsets()
+{
+  /* Blender thread: read Java's latch through the same JNI pattern as the clipboard. The latch
+   * is null until the first dispatch has landed; every push after that goes through
+   * #handleSafeAreaInsets. Called at window init and resize, where a missed push is resynced. */
+  JNIEnv *env = android_jni_env(app_);
+  if (!env || app_ == nullptr || app_->activity == nullptr || app_->activity->clazz == nullptr) {
+    return;
+  }
+  jobject activity = app_->activity->clazz;
+  jmethodID get = env->GetMethodID(env->GetObjectClass(activity), "getSafeAreaInsetsPx", "()[I");
+  if (get == nullptr) {
+    env->ExceptionClear();
+    return;
+  }
+  jobjectArray arr = static_cast<jobjectArray>(env->CallObjectMethod(activity, get));
+  if (arr == nullptr) {
+    return; /* Nothing dispatched yet. */
+  }
+  jint *elements = (env->GetArrayLength(arr) == 4)
+                       ? env->GetIntArrayElements(static_cast<jintArray>(arr), nullptr)
+                       : nullptr;
+  if (elements != nullptr) {
+    applySafeAreaInsets({elements[0], elements[1], elements[2], elements[3]});
+    env->ReleaseIntArrayElements(static_cast<jintArray>(arr), elements, JNI_ABORT);
+  }
+  env->DeleteLocalRef(arr);
 }
 
 GHOST_TSuccess GHOST_SystemAndroid::getCursorPosition(int32_t &x, int32_t &y) const

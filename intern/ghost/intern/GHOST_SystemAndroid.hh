@@ -12,6 +12,7 @@
 #include "GHOST_Buttons.hh"
 #include "GHOST_System.hh"
 
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -80,6 +81,15 @@ class GHOST_SystemAndroid : public GHOST_System {
   /** A `.blend` the system asked us to open, from `onNewIntent`. Becomes a
    * #GHOST_kEventOpenMainFile, answered by the window manager with `WM_OT_open_mainfile`. */
   void handleOpenMainFile(const char *path);
+
+  /** The safe-area insets (status bar, navigation bar, display cutout) forwarded from the Java
+   * `WindowInsets` listener, on the Android UI thread. Parked like the other Java input and
+   * applied in `processEvents()`, where the event queue may be touched. */
+  void handleSafeAreaInsets(int32_t top, int32_t bottom, int32_t left, int32_t right);
+
+  /** The safe-area insets in buffer pixels, `{top, bottom, left, right}`. Zero until Android has
+   * reported any, so a window's safe area is then its whole client (the previous behaviour). */
+  void getSafeAreaInsets(int32_t out[4]) const;
 
  private:
   GHOST_TSuccess init() override;
@@ -173,4 +183,14 @@ class GHOST_SystemAndroid : public GHOST_System {
   std::vector<std::string> java_text_;
   std::vector<JavaKeyEvent> java_keys_;
   std::vector<std::string> java_open_files_;
+
+  /* Safe-area insets (RC-3): Java parks the latest reservation in framework pixels; the Blender
+   * thread applies it to the buffer-pixel cache and nudges a repaint when it moved. */
+  void applySafeAreaInsets(const int32_t values[4]);
+  /* Seeds or resyncs the cache from Java's latch at window init and resize: the first inset
+   * dispatch can land before the native side is up, and its push then went nowhere. */
+  void pullSafeAreaInsets();
+  std::atomic<int32_t> safe_insets_px_[4]{}; /* buffer pixels, {top, bottom, left, right} */
+  int32_t java_safe_insets_[4]{};            /* framework pixels, parked by the Java thread */
+  bool java_safe_insets_pending_ = false;
 };

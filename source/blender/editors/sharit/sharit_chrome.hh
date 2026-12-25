@@ -99,4 +99,9 @@ void toprow_reset();
 /** The top row's height in points: what the frame's chrome reserves at the window's top. */
 float toprow_height_pt();
 
+/** The safe area's top inset in points (RC-3): the distance from the window's physical top down
+ * to the safe area's top edge, in the chrome's points. The frame reserves it above the row, so
+ * the editors below start under the system bars and the cutout too. */
+float toprow_safe_top_pt(const wmWindow *win);
+
 }  // namespace blender::ed::sharit

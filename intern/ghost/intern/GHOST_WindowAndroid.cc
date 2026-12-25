@@ -134,6 +134,24 @@ void GHOST_WindowAndroid::getClientBounds(GHOST_Rect &bounds) const
   bounds.set(0, 0, w, h);
 }
 
+void GHOST_WindowAndroid::getSafeArea(GHOST_Rect &bounds) const
+{
+  /* The client minus Android's system bars and display cutout (RC-3), in the same buffer pixels
+   * and top-left, Y-down origin as getClientBounds — GHOST_Rect's own convention, which the WM's
+   * safe-area calc scales (by the native pixel size, 1.0 here) and flips to Blender's Y-up.
+   * Unknown insets read as zero: the safe area is then the whole client, the previous behaviour. */
+  GHOST_Rect client;
+  getClientBounds(client);
+  int32_t insets[4] = {0, 0, 0, 0};
+  if (system_ != nullptr) {
+    system_->getSafeAreaInsets(insets);
+  }
+  bounds.set(client.l_ + insets[2], /* left   */
+             client.t_ + insets[0], /* top    */
+             client.r_ - insets[3], /* right  */
+             client.b_ - insets[1]); /* bottom */
+}
+
 GHOST_TSuccess GHOST_WindowAndroid::setClientWidth(uint32_t /*width*/)
 {
   return GHOST_kFailure;

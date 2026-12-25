@@ -334,6 +334,19 @@ extern "C" JNIEXPORT void JNICALL Java_org_blender_blender_BlenderActivity_nativ
   env->ReleaseStringUTFChars(path, utf);
 }
 
+/* The safe-area insets (status bar, navigation bar, display cutout) in framework pixels, from
+ * BlenderActivity's WindowInsets listener on the Android UI thread (RC-3). Parked for
+ * processEvents() like the other Java input; the WM reads them through the window's safe area.
+ * Before the native side is up this is a no-op — Java latches the values and the native side
+ * pulls them at window init. */
+extern "C" JNIEXPORT void JNICALL Java_org_blender_blender_BlenderActivity_nativeOnSafeAreaInsets(
+    JNIEnv * /*env*/, jobject /*thiz*/, jint top, jint bottom, jint left, jint right)
+{
+  if (GHOST_SystemAndroid *system = android_system_if_ready()) {
+    system->handleSafeAreaInsets(top, bottom, left, right);
+  }
+}
+
 extern "C" void android_main(struct android_app *app)
 {
   ghost_android_open_log(app);

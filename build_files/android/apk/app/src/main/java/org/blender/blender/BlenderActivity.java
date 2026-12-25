@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
+import android.graphics.Insets;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -68,6 +69,19 @@ public class BlenderActivity extends NativeActivity {
   private native void nativeOnKey(int keycode, int action, int metaState);
   private native void nativeSetLogPath(String path);
   private native void nativeOpenMainFile(String path);
+  private native void nativeOnSafeAreaInsets(int top, int bottom, int left, int right);
+
+  /* The safe-area insets (status bar, navigation bar, cutout) in framework pixels, {top, bottom,
+   * left, right}, latched for the native side: the listener's first dispatch can land before
+   * android_main is up, and the native pull at window init seeds from here. Last real value
+   * wins. */
+  private static int[] sSafeInsetsPx = null;
+
+  /* Called from native (GHOST_SystemAndroid) at window init and resize, to seed or resync the
+   * insets when the listener's push arrived before the native side was up. */
+  public int[] getSafeAreaInsetsPx() {
+    return sSafeInsetsPx;
+  }
 
   private String logPath = null;
 
@@ -89,6 +103,7 @@ public class BlenderActivity extends NativeActivity {
      * 180 degree turn. Portrait stays excluded either way. */
     setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     enterImmersive();
+    watchSafeArea();
     requestAllFilesAccess();
 
     inputView = new InputView(this);
@@ -388,6 +403,27 @@ public class BlenderActivity extends NativeActivity {
     if (hasFocus) {
       enterImmersive();
     }
+  }
+
+  /* Feed Android's safe area to the native side (RC-3), so Blender's chrome can keep clear of
+   * the system bars and the display cutout. The listener asks for the insets as if the bars were
+   * visible (getInsetsIgnoringVisibility): immersive sticky hides them, but the reserved space
+   * must stay, or the top row would jump every time the bars are swiped in. System bars and
+   * cutout only — the IME is not a system bar and stays out of the mask. */
+  private void watchSafeArea() {
+    getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
+      Insets reserved = insets.getInsetsIgnoringVisibility(
+          Insets.Type.systemBars() | Insets.Type.displayCutout());
+      if (reserved.top == 0 && reserved.bottom == 0 && reserved.left == 0 &&
+          reserved.right == 0 && sSafeInsetsPx != null) {
+        /* A fully zero reservation after a real one is a dispatch transient, not the device's
+         * geometry: keep the last real values rather than let the chrome jump. */
+        return insets;
+      }
+      sSafeInsetsPx = new int[] {reserved.top, reserved.bottom, reserved.left, reserved.right};
+      nativeOnSafeAreaInsets(reserved.top, reserved.bottom, reserved.left, reserved.right);
+      return insets;
+    });
   }
 
   /* Blender runs the extension command line tool as a subprocess, so
